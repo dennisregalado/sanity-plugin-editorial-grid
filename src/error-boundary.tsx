@@ -22,7 +22,7 @@ export class GridErrorBoundary extends Component<Props, State> {
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('[sanity-plugin-custom-grid] Falling back to the default input:', error, info)
+    console.error('[sanity-plugin-editorial-grid] Falling back to the default input:', error, info)
   }
 
   override render(): ReactNode {

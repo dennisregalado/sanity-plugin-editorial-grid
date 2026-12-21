@@ -393,7 +393,7 @@ const server = createSecureServer({...getCertificate(), allowHTTP1: true}, async
       const id = path.split('/')[2]
       return json(res, 200, {
         id,
-        displayName: 'Custom grid test',
+        displayName: 'Editorial grid test',
         studioHost: null,
         organizationId: null,
         isBlocked: false,

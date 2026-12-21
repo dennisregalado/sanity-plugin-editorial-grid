@@ -109,7 +109,7 @@ const workCollection = defineType({
       readOnly: ({document}) => document?.locked === true,
       of: [defineArrayMember({type: 'projectCard'}), defineArrayMember({type: 'textCard'})],
       options: {
-        customGrid: {
+        editorialGrid: {
           breakpoints: [
             {name: 'mobile', title: 'Mobile', minWidth: 0, columns: 2, aspectRatio: 2 / 3, gap: 10},
             {
@@ -203,7 +203,7 @@ const shopCollection = defineType({
       type: 'array',
       of: [defineArrayMember({type: 'productCard'}), defineArrayMember({type: 'adCard'})],
       options: {
-        customGrid: {
+        editorialGrid: {
           breakpoints: [
             {title: 'Mobile', minWidth: 0, columns: 2, aspectRatio: 1, gap: 14},
             {title: 'Tablet', minWidth: 1000, columns: 3, aspectRatio: 1, gap: 40},
@@ -248,7 +248,7 @@ const storefrontCollection = defineType({
       type: 'array',
       of: [defineArrayMember({type: 'advertisement'})],
       options: {
-        customGrid: {
+        editorialGrid: {
           breakpoints: [
             {title: 'Mobile', minWidth: 0, columns: 2, aspectRatio: 348 / 470, gap: 10},
             {title: 'Desktop', minWidth: 1024, columns: 4, aspectRatio: 348 / 470, gap: 10},

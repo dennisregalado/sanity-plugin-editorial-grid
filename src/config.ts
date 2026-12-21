@@ -6,7 +6,7 @@ import {
   parseSpan,
   sortBreakpoints,
 } from './layout'
-import type {CustomGridOptions, CustomGridSlots} from './options'
+import type {EditorialGridOptions, EditorialGridSlots} from './options'
 
 /** The grid's options with every default filled in */
 export interface GridConfig {
@@ -19,14 +19,14 @@ export interface GridConfig {
   defaultSpan: GridSpan
   spanField: string
   dense: boolean
-  slots: Required<Pick<CustomGridSlots, 'count' | 'title'>> &
-    Pick<CustomGridSlots, 'query' | 'params' | 'load'> & {enabled: boolean}
+  slots: Required<Pick<EditorialGridSlots, 'count' | 'title'>> &
+    Pick<EditorialGridSlots, 'query' | 'params' | 'load'> & {enabled: boolean}
   positionField: string
 }
 
 const DEFAULT_SLOT_COUNT = 12
 
-export function resolveConfig(options: boolean | CustomGridOptions | undefined): GridConfig {
+export function resolveConfig(options: boolean | EditorialGridOptions | undefined): GridConfig {
   const custom = typeof options === 'object' && options ? options : {}
   const breakpoints = sortBreakpoints(
     custom.breakpoints?.length ? custom.breakpoints : DEFAULT_BREAKPOINTS,

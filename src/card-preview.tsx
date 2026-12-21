@@ -3,7 +3,7 @@ import {type ComponentType, createContext, isValidElement, useContext, useMemo} 
 import type {PreviewProps} from 'sanity'
 import {useTranslation} from 'sanity/i18n'
 
-import {customGridLocaleNamespace} from './i18n'
+import {editorialGridLocaleNamespace} from './i18n'
 
 /** The card a preview fills: its size on screen, and whether its title shows */
 export interface CardFrame {
@@ -25,7 +25,7 @@ const MEDIA_INSET = 8
  * without media show their title and subtitle instead.
  */
 export function CardPreview(props: PreviewProps): React.JSX.Element {
-  const {t} = useTranslation(customGridLocaleNamespace)
+  const {t} = useTranslation(editorialGridLocaleNamespace)
   const frame = useContext(CardFrameContext)
   const {media, isPlaceholder, title, subtitle} = props
   const hasMedia = Boolean(media) && !isIconOnly(media, frame.icon)

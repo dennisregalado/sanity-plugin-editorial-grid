@@ -9,7 +9,7 @@ import type {GridBreakpoint} from './layout'
  *
  * @public
  */
-export interface CustomGridSlots {
+export interface EditorialGridSlots {
   /** How many slots to show when `query` gives none. Default 12. */
   count?: number
   /** Name for a slot, e.g. `Product`. Default `Item`. */
@@ -30,7 +30,9 @@ export interface CustomGridSlots {
    * ids; ids are looked up in the dataset for their type. Used in place of `query`, and called
    * again when `params` change.
    */
-  load?: (context: CustomGridSlotsLoadContext) => Promise<ReadonlyArray<string | SlotDocumentRef>>
+  load?: (
+    context: EditorialGridSlotsLoadContext,
+  ) => Promise<ReadonlyArray<string | SlotDocumentRef>>
 }
 
 /**
@@ -48,7 +50,7 @@ export interface SlotDocumentRef {
  *
  * @public
  */
-export interface CustomGridSlotsLoadContext {
+export interface EditorialGridSlotsLoadContext {
   /** The result of `slots.params` (empty without it) */
   params: Record<string, unknown>
   /** The document being edited, when the slots loaded */
@@ -58,11 +60,11 @@ export interface CustomGridSlotsLoadContext {
 }
 
 /**
- * The grid's settings, in an array field's `options.customGrid`.
+ * The grid's settings, in an array field's `options.editorialGrid`.
  *
  * @public
  */
-export interface CustomGridOptions {
+export interface EditorialGridOptions {
   /**
    * The site's breakpoints: columns from each `minWidth` up, and optionally the 1×1 card's
    * `aspectRatio` and the `gap`. The Studio shows the grid at each of them. Default: 2 columns, and
@@ -82,16 +84,16 @@ export interface CustomGridOptions {
   dense?: boolean
   /**
    * Show placeholder slots for items that come from elsewhere, and place the array's cards between
-   * them. See {@link CustomGridSlots}.
+   * them. See {@link EditorialGridSlots}.
    */
-  slots?: CustomGridSlots | boolean
+  slots?: EditorialGridSlots | boolean
   /** With `slots`: the field on each item that stores its position. Default `position`. */
   positionField?: string
 }
 
 declare module 'sanity' {
   export interface ArrayOptions<V = unknown> {
-    /** Edit the array as a visual grid (sanity-plugin-custom-grid) */
-    customGrid?: boolean | CustomGridOptions
+    /** Edit the array as a visual grid (sanity-plugin-editorial-grid) */
+    editorialGrid?: boolean | EditorialGridOptions
   }
 }

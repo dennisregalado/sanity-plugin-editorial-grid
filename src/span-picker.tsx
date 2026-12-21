@@ -3,7 +3,7 @@ import {type KeyboardEvent, useCallback, useMemo, useRef, useState} from 'react'
 import {useTranslation} from 'sanity/i18n'
 
 import {type GridConfig, isAllowedSize} from './config'
-import {customGridLocaleNamespace} from './i18n'
+import {editorialGridLocaleNamespace} from './i18n'
 import type {GridSpan} from './layout'
 
 interface Props {
@@ -24,7 +24,7 @@ const GAP = 3
  * click to pick it. Sizes the grid doesn't allow are dimmed.
  */
 export function SpanPicker({config, value, onPick, readOnly = false, autoFocus = false}: Props) {
-  const {t} = useTranslation(customGridLocaleNamespace)
+  const {t} = useTranslation(editorialGridLocaleNamespace)
   const [hovered, setHovered] = useState<GridSpan | null>(null)
   const shown = hovered ?? value
   const columns = config.maxColumns

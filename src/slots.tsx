@@ -17,7 +17,7 @@ import {useTranslation} from 'sanity/i18n'
 
 import {CardFrameContext, CardPreview} from './card-preview'
 import type {GridConfig} from './config'
-import {customGridLocaleNamespace} from './i18n'
+import {editorialGridLocaleNamespace} from './i18n'
 
 /** A document shown in a slot */
 export interface SlotDocument {
@@ -81,7 +81,7 @@ export function useSlotDocuments(config: GridConfig): SlotDocument[] | null {
         if (!cancelled) setDocuments(resolved)
       } catch (error) {
         if (cancelled) return
-        console.warn('[sanity-plugin-custom-grid] Loading the slots failed:', error)
+        console.warn('[sanity-plugin-editorial-grid] Loading the slots failed:', error)
         setDocuments([])
       }
     }
@@ -152,7 +152,7 @@ function SlotTileComponent({
   renderPreview,
   canHover,
 }: SlotTileProps) {
-  const {t} = useTranslation(customGridLocaleNamespace)
+  const {t} = useTranslation(editorialGridLocaleNamespace)
   const schema = useSchema()
   const {ref} = useSortable({id, index, disabled: {draggable: true, droppable: false}})
   const [hovering, setHovering] = useState(false)

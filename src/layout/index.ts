@@ -1,6 +1,6 @@
 /**
  * Framework-agnostic grid helpers, shared by the Studio input and your site
- * (`sanity-plugin-custom-grid/layout`). No React, no Sanity: safe to import anywhere.
+ * (`sanity-plugin-editorial-grid/layout`). No React, no Sanity: safe to import anywhere.
  *
  * @packageDocumentation
  */
@@ -326,7 +326,7 @@ export function interleave<Item, Card>(
  * @public
  */
 export interface GridCssOptions {
-  /** The grid's selector. Default `[data-custom-grid]`. */
+  /** The grid's selector. Default `[data-editorial-grid]`. */
   selector?: string
   /**
    * Respond to a container (`@container`) instead of the viewport (`@media`). The grid's parent
@@ -346,7 +346,7 @@ export interface GridCssOptions {
  * @example
  * ```tsx
  * <style>{gridCss(breakpoints)}</style>
- * <ul data-custom-grid>
+ * <ul data-editorial-grid>
  *   {cards.map((card) => <li key={card._key} style={gridItemStyle(card.span, breakpoints)}>…</li>)}
  * </ul>
  * ```
@@ -357,7 +357,7 @@ export function gridCss(
   breakpoints: readonly GridBreakpoint[] = DEFAULT_BREAKPOINTS,
   options: GridCssOptions = {},
 ): string {
-  const selector = options.selector ?? '[data-custom-grid]'
+  const selector = options.selector ?? '[data-editorial-grid]'
   const sorted = sortBreakpoints(breakpoints)
   const sized = sorted.some((breakpoint) => breakpoint.aspectRatio)
   const rules: string[] = [
@@ -368,8 +368,8 @@ export function gridCss(
   ]
 
   sorted.forEach((breakpoint, index) => {
-    const columns = `var(--custom-grid-columns-${index},1)`
-    const rows = `var(--custom-grid-rows-${index},1)`
+    const columns = `var(--editorial-grid-columns-${index},1)`
+    const rows = `var(--editorial-grid-rows-${index},1)`
     const gap = breakpoint.gap ?? 0
     const grid = [
       `grid-template-columns:repeat(${breakpoint.columns},minmax(0,1fr))`,
@@ -412,8 +412,8 @@ export function gridItemStyle(
   const style: Record<string, number> = {}
   sortBreakpoints(breakpoints).forEach((breakpoint, index) => {
     const clamped = clampSpan(parsed, breakpoint.columns)
-    style[`--custom-grid-columns-${index}`] = clamped.columns
-    style[`--custom-grid-rows-${index}`] = clamped.rows
+    style[`--editorial-grid-columns-${index}`] = clamped.columns
+    style[`--editorial-grid-rows-${index}`] = clamped.rows
   })
   return style
 }

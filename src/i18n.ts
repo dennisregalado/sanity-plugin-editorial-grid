@@ -5,7 +5,7 @@ import {defineLocaleResourceBundle} from 'sanity/i18n'
  *
  * @public
  */
-export const customGridLocaleNamespace = 'custom-grid' as const
+export const editorialGridLocaleNamespace = 'editorial-grid' as const
 
 /**
  * English strings. Translate them with a bundle for another locale in the same namespace, added to
@@ -13,9 +13,9 @@ export const customGridLocaleNamespace = 'custom-grid' as const
  *
  * @internal
  */
-export const customGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
+export const editorialGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
   locale: 'en-US',
-  namespace: customGridLocaleNamespace,
+  namespace: editorialGridLocaleNamespace,
   // Inline (not lazy-loaded) so the input never suspends while strings load
   resources: {
     /** Button that adds a card at the end of the grid */

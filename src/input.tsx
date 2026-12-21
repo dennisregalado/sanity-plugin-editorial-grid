@@ -21,7 +21,7 @@ import {useTranslation} from 'sanity/i18n'
 import {BreakpointSwitch} from './breakpoint-switch'
 import {type GridConfig, isAllowedSize, resolveConfig} from './config'
 import {GridCard} from './grid-card'
-import {customGridLocaleNamespace} from './i18n'
+import {editorialGridLocaleNamespace} from './i18n'
 import {
   clampSpan,
   DEFAULT_SPAN,
@@ -58,13 +58,13 @@ const EMPTY: GridItem[] = []
  * outlined drop target, the size of the card
  */
 const DRAG_STYLES = `
-[data-custom-grid-canvas] [data-dnd-placeholder] {
+[data-editorial-grid-canvas] [data-dnd-placeholder] {
   visibility: visible !important;
   border-radius: 3px;
   background: color-mix(in srgb, var(--card-focus-ring-color) 12%, transparent);
   box-shadow: inset 0 0 0 1px var(--card-focus-ring-color);
 }
-[data-custom-grid-canvas] [data-dnd-placeholder] > * {
+[data-editorial-grid-canvas] [data-dnd-placeholder] > * {
   visibility: hidden;
 }
 `
@@ -145,12 +145,12 @@ function getCardSize(item: GridItem, config: GridConfig): CardSize {
 }
 
 /**
- * The grid input. The plugin uses it for arrays with `options.customGrid`; it can also be set
+ * The grid input. The plugin uses it for arrays with `options.editorialGrid`; it can also be set
  * directly as a field's `components.input`.
  *
  * @public
  */
-export function CustomGridInput(props: ArrayOfObjectsInputProps): React.JSX.Element {
+export function EditorialGridInput(props: ArrayOfObjectsInputProps): React.JSX.Element {
   const {
     members,
     onChange,
@@ -162,13 +162,13 @@ export function CustomGridInput(props: ArrayOfObjectsInputProps): React.JSX.Elem
     schemaType,
     value,
   } = props
-  const {t} = useTranslation(customGridLocaleNamespace)
+  const {t} = useTranslation(editorialGridLocaleNamespace)
   const toast = useToast()
   const id = useId()
   const canHover = useCanHover()
   const config = useMemo(
-    () => resolveConfig(schemaType.options?.customGrid),
-    [schemaType.options?.customGrid],
+    () => resolveConfig(schemaType.options?.editorialGrid),
+    [schemaType.options?.editorialGrid],
   )
   const sortable = schemaType.options?.sortable !== false
   const disabledActions = schemaType.options?.disableActions
@@ -190,7 +190,7 @@ export function CustomGridInput(props: ArrayOfObjectsInputProps): React.JSX.Elem
   // Which breakpoint to show: the editor's choice, or the widest that fits the pane
   const [measureRef, width] = useElementWidth()
   const [chosen, choose] = useChosenBreakpoint(
-    `sanity-plugin-custom-grid:${schemaType.name}:${pathToString(path)}`,
+    `sanity-plugin-editorial-grid:${schemaType.name}:${pathToString(path)}`,
   )
   const chosenIndex = config.breakpoints.findIndex((breakpoint) => breakpoint.minWidth === chosen)
   const breakpointIndex =
@@ -407,7 +407,7 @@ export function CustomGridInput(props: ArrayOfObjectsInputProps): React.JSX.Elem
                   handleMove(String(source.id), source.index)
               }}
             >
-              <div style={{position: 'relative'}} data-custom-grid-canvas="">
+              <div style={{position: 'relative'}} data-editorial-grid-canvas="">
                 <style>{DRAG_STYLES}</style>
                 {/* The grid's empty cells, behind the cards */}
                 {!dragging && (
@@ -538,7 +538,7 @@ function EmptyCell({cell, hole = false}: {cell: {column: number; row: number}; h
 }
 
 function AddButton({types, onAdd}: {types: AddableType[]; onAdd: (typeName?: string) => void}) {
-  const {t} = useTranslation(customGridLocaleNamespace)
+  const {t} = useTranslation(editorialGridLocaleNamespace)
   const menuId = useId()
   const button = (
     <Button

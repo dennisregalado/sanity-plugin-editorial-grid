@@ -244,7 +244,7 @@ async function run() {
       failed++
       console.log(`✗ ${name}\n  ${String(error.message).split('\n').join('\n  ')}`)
       await page
-        .screenshot({path: `${process.env.FAILURES || '.'}/custom-grid-${name}.png`})
+        .screenshot({path: `${process.env.FAILURES || '.'}/editorial-grid-${name}.png`})
         .catch(() => {})
     }
     await context.close()

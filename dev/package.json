@@ -1,5 +1,5 @@
 {
-  "name": "sanity-plugin-custom-grid-test-studio",
+  "name": "sanity-plugin-editorial-grid-test-studio",
   "version": "0.0.0",
   "private": true,
   "description": "Offline test Studio for developing the plugin. Uses the root node_modules (dev/node_modules is a symlink).",

@@ -7,5 +7,5 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["sanity-plugin-custom-grid-test-studio"]
+  "ignore": ["sanity-plugin-editorial-grid-test-studio"]
 }

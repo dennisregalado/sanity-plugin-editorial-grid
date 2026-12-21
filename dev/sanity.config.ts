@@ -1,7 +1,7 @@
 import {defineConfig} from 'sanity'
 import {structureTool} from 'sanity/structure'
 
-import {customGrid} from '../src'
+import {editorialGrid} from '../src'
 import {schemaTypes} from './schema'
 
 // Override to run several Studios against separate fake lakes
@@ -13,10 +13,10 @@ const FAKE_LAKE_PORT = Number(process.env.SANITY_STUDIO_FAKE_LAKE_PORT || 3334)
  */
 export default defineConfig({
   name: 'default',
-  title: 'Custom grid test',
+  title: 'Editorial grid test',
   projectId: 'fakelake',
   dataset: 'test',
   apiHost: `https://localhost:${FAKE_LAKE_PORT}`,
-  plugins: [structureTool(), customGrid()],
+  plugins: [structureTool(), editorialGrid()],
   schema: {types: schemaTypes},
 })

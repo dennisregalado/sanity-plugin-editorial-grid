@@ -159,10 +159,10 @@ describe('css helpers', () => {
 
   it('gives each card its span per breakpoint', () => {
     expect(gridItemStyle('4x2', breakpoints)).toEqual({
-      '--custom-grid-columns-0': 2,
-      '--custom-grid-rows-0': 2,
-      '--custom-grid-columns-1': 4,
-      '--custom-grid-rows-1': 2,
+      '--editorial-grid-columns-0': 2,
+      '--editorial-grid-rows-0': 2,
+      '--editorial-grid-columns-1': 4,
+      '--editorial-grid-rows-1': 2,
     })
     expect(resolveSpans('4x2', breakpoints).map(({columns, rows}) => [columns, rows])).toEqual([
       [2, 2],
@@ -172,13 +172,13 @@ describe('css helpers', () => {
 
   it('writes a rule per breakpoint', () => {
     const css = gridCss(breakpoints)
-    expect(css).toContain('[data-custom-grid]{display:grid;container-type:inline-size;}')
+    expect(css).toContain('[data-editorial-grid]{display:grid;container-type:inline-size;}')
     expect(css).toContain('grid-template-columns:repeat(2,minmax(0,1fr));gap:10px')
     expect(css).toContain(
-      '@media (min-width:800px){[data-custom-grid]{grid-template-columns:repeat(4',
+      '@media (min-width:800px){[data-editorial-grid]{grid-template-columns:repeat(4',
     )
     expect(css).toContain(
-      'height:calc(var(--custom-grid-rows-1,1) * ((100cqw - 48px) / 4 / 0.75) + (var(--custom-grid-rows-1,1) - 1) * 16px)',
+      'height:calc(var(--editorial-grid-rows-1,1) * ((100cqw - 48px) / 4 / 0.75) + (var(--editorial-grid-rows-1,1) - 1) * 16px)',
     )
   })
 

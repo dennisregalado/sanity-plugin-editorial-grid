@@ -20,7 +20,7 @@ import {useTranslation} from 'sanity/i18n'
 
 import {type CardFrame, CardFrameContext, CardPreview} from './card-preview'
 import {type GridConfig, isAllowedSize} from './config'
-import {customGridLocaleNamespace} from './i18n'
+import {editorialGridLocaleNamespace} from './i18n'
 import type {GridSpan} from './layout'
 import type {AddableType} from './schema-types'
 import {SpanPicker} from './span-picker'
@@ -91,7 +91,7 @@ function GridCardComponent(props: GridCardProps) {
     onDuplicate,
     onInsert,
   } = props
-  const {t} = useTranslation(customGridLocaleNamespace)
+  const {t} = useTranslation(editorialGridLocaleNamespace)
   const [hovering, setHovering] = useState(false)
   const [focused, setFocused] = useState(false)
   const [sizeOpen, setSizeOpen] = useState(false)

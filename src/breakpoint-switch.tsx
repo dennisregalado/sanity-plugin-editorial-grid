@@ -5,7 +5,7 @@ import {Flex, Tab, TabList, Text} from '@sanity/ui'
 import type {ComponentType} from 'react'
 import {useTranslation} from 'sanity/i18n'
 
-import {customGridLocaleNamespace} from './i18n'
+import {editorialGridLocaleNamespace} from './i18n'
 import type {GridBreakpoint} from './layout'
 
 interface Props {
@@ -27,7 +27,7 @@ function iconFor(index: number, count: number): ComponentType {
  * columns.
  */
 export function BreakpointSwitch({id, breakpoints, selected, onSelect}: Props): React.JSX.Element {
-  const {t} = useTranslation(customGridLocaleNamespace)
+  const {t} = useTranslation(editorialGridLocaleNamespace)
 
   const current = breakpoints[selected]
   const single = breakpoints.length < 2

@@ -2,35 +2,35 @@ import {ThLargeIcon} from '@sanity/icons/ThLarge'
 import {defineField, definePlugin, defineType, type FieldDefinition} from 'sanity'
 
 import {FormInput} from './form-input'
-import {customGridLocaleNamespace, customGridUsEnglishLocaleBundle} from './i18n'
-import {CustomGridInput} from './input'
+import {editorialGridLocaleNamespace, editorialGridUsEnglishLocaleBundle} from './i18n'
+import {EditorialGridInput} from './input'
 import {isSpanString} from './layout'
 import {GridSpanInput} from './span-input'
 
-export {CustomGridInput, GridSpanInput}
-export {customGridLocaleNamespace}
+export {EditorialGridInput, GridSpanInput}
+export {editorialGridLocaleNamespace}
 export type {
-  CustomGridOptions,
-  CustomGridSlots,
-  CustomGridSlotsLoadContext,
+  EditorialGridOptions,
+  EditorialGridSlots,
+  EditorialGridSlotsLoadContext,
   SlotDocumentRef,
 } from './options'
 export type {GridBreakpoint, GridSpan} from './layout'
 
 /**
- * Registers the grid input (for array fields with `options.customGrid`) and the `gridSpan` field
+ * Registers the grid input (for array fields with `options.editorialGrid`) and the `gridSpan` field
  * type that stores a card's size.
  *
  * ```ts
  * // sanity.config.ts
- * plugins: [customGrid()]
+ * plugins: [editorialGrid()]
  * ```
  *
  * @public
  */
-export const customGrid = definePlugin(() => ({
-  name: 'sanity-plugin-custom-grid',
-  i18n: {bundles: [customGridUsEnglishLocaleBundle]},
+export const editorialGrid = definePlugin(() => ({
+  name: 'sanity-plugin-editorial-grid',
+  i18n: {bundles: [editorialGridUsEnglishLocaleBundle]},
   schema: {
     types: [
       defineType({
