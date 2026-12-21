@@ -32,7 +32,7 @@ export const editorialGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
     'breakpoint.columns_other': '{{count}} columns',
     'breakpoint.from': 'from {{minWidth}}px',
     /** Tooltip and label for the drag handle */
-    'drag-to-reorder': 'Drag to move',
+    'drag-to-reorder': 'Drag to re-order',
     /** Card menu actions */
     'duplicate': 'Duplicate',
     'edit': 'Edit',

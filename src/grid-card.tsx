@@ -240,6 +240,8 @@ function GridCardComponent(props: GridCardProps) {
   // A reference item has no fields of its own to edit: like the Studio's, its menu opens the
   // document in a new tab instead (clicking the card opens it beside the form)
   const referenceItem = reference?.path.length === 0 ? reference : undefined
+  const removable = canRemove && !itemReadOnly
+  const addable = member !== undefined && canAdd && !readOnly
   const status = useMemo(
     () =>
       reference
@@ -536,18 +538,23 @@ function GridCardComponent(props: GridCardProps) {
                   />
                 }
                 menu={
+                  // In the Studio's order: Remove first, then the array actions, then opening
                   <Menu>
-                    {member && !referenceItem && (
-                      <MenuItem icon={EditIcon} text={t('edit')} onClick={() => onOpen(id)} />
+                    {removable && (
+                      <MenuItem
+                        icon={TrashIcon}
+                        text={t('remove')}
+                        tone="critical"
+                        onClick={() => onRemove(id)}
+                      />
                     )}
-                    {member && canAdd && !readOnly && (
+                    {addable && (
                       <>
                         <MenuItem
                           icon={AddDocumentIcon}
                           text={t('duplicate')}
                           onClick={() => onDuplicate(id)}
                         />
-                        <MenuDivider />
                         {(['before', 'after'] as const).map((where) => {
                           const icon = where === 'before' ? InsertAboveIcon : InsertBelowIcon
                           return addableTypes.length > 1 ? (
@@ -577,23 +584,12 @@ function GridCardComponent(props: GridCardProps) {
                         })}
                       </>
                     )}
-                    {canRemove && !itemReadOnly && (
-                      <>
-                        {member && <MenuDivider />}
-                        <MenuItem
-                          icon={TrashIcon}
-                          text={t('remove')}
-                          tone="critical"
-                          onClick={() => onRemove(id)}
-                        />
-                      </>
-                    )}
-                    {referenceItem && (
-                      <>
-                        <MenuDivider />
-                        <OpenInNewTabItem id={referenceItem.id} type={referencedType} />
-                      </>
-                    )}
+                    {member && (removable || addable) && <MenuDivider />}
+                    {referenceItem ? (
+                      <OpenInNewTabItem id={referenceItem.id} type={referencedType} />
+                    ) : member ? (
+                      <MenuItem icon={EditIcon} text={t('edit')} onClick={() => onOpen(id)} />
+                    ) : null}
                   </Menu>
                 }
                 popover={{portal: true, placement: 'bottom-end'}}

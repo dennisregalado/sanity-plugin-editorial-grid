@@ -101,7 +101,7 @@ const scenarios = {
     async act(page, field) {
       const target = field.locator('[data-grid-card]').nth(1)
       await target.hover()
-      const handle = target.getByRole('button', {name: 'Drag to move'})
+      const handle = target.getByRole('button', {name: 'Drag to re-order'})
       const box = await handle.boundingBox()
       const goal = await field.locator('[data-grid-card]').nth(6).boundingBox()
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)

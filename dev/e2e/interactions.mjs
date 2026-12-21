@@ -57,7 +57,7 @@ async function openActions(page, field, key) {
 
 async function drag(page, from, to, {offset = {x: 0.5, y: 0.5}} = {}) {
   await from.hover()
-  const handle = from.getByRole('button', {name: 'Drag to move'})
+  const handle = from.getByRole('button', {name: 'Drag to re-order'})
   const box = await handle.boundingBox()
   const goal = await to.boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
@@ -217,7 +217,7 @@ const tests = {
     async run({page, field}) {
       const target = card(field, 'dune')
       await target.hover()
-      await target.getByRole('button', {name: 'Drag to move'}).focus()
+      await target.getByRole('button', {name: 'Drag to re-order'}).focus()
       await page.keyboard.press('Space')
       await page.waitForTimeout(200)
       await page.keyboard.press('ArrowLeft')
@@ -268,7 +268,7 @@ const tests = {
     ...WORK,
     async run({field}) {
       await assertNoDragAttributes(field.locator('[data-grid-card]'))
-      const handle = card(field, 'ember').getByRole('button', {name: 'Drag to move'})
+      const handle = card(field, 'ember').getByRole('button', {name: 'Drag to re-order'})
       assert.equal(await handle.getAttribute('aria-roledescription'), 'draggable')
     },
   },
@@ -284,7 +284,7 @@ const tests = {
       await assertNoDragAttributes(field.locator('[data-grid-card]'))
       const target = card(field, 'ember')
       await target.hover()
-      assert.equal(await target.getByRole('button', {name: 'Drag to move'}).count(), 0)
+      assert.equal(await target.getByRole('button', {name: 'Drag to re-order'}).count(), 0)
       assert.equal(await target.getByRole('button', {name: '2 × 1'}).isDisabled(), true)
       await target.getByRole('button', {name: 'Actions'}).click()
       await page.waitForTimeout(200)
