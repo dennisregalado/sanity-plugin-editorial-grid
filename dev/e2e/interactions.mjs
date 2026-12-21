@@ -70,6 +70,21 @@ async function drag(page, from, to, {offset = {x: 0.5, y: 0.5}} = {}) {
 }
 
 const WORK = {url: docUrl('workCollection', 'work-all'), id: 'work-all', field: 'grid'}
+
+const LOCKED = {url: docUrl('workCollection', 'work-locked'), id: 'work-locked', field: 'grid'}
+const STATES = {url: docUrl('workCollection', 'work-states'), id: 'work-states', field: 'grid'}
+
+/** dnd-kit's drag attributes belong on the drag handle, never on a card around its buttons */
+async function assertNoDragAttributes(locator) {
+  const found = await locator.evaluateAll((elements) =>
+    elements.flatMap((element) =>
+      ['role', 'tabindex', 'aria-disabled', 'aria-roledescription']
+        .filter((name) => element.hasAttribute(name))
+        .map((name) => `${element.dataset.gridCard ?? 'slot'}: ${name}`),
+    ),
+  )
+  assert.deepEqual(found, [], 'cards and slots carry no drag attributes')
+}
 const STOREFRONT = {
   url: docUrl('storefrontCollection', 'storefront-skin'),
   id: 'storefront-skin',
@@ -212,6 +227,57 @@ const tests = {
       await page.getByRole('menuitem', {name: 'Remove'}).click()
       const doc = await until('storefront-skin', (d) => assert.equal(d.items.length, 1))
       assert.equal(doc.items[0].position, 8, 'later cards move up into the freed cell')
+    },
+  },
+  'card-a11y': {
+    ...WORK,
+    async run({field}) {
+      await assertNoDragAttributes(field.locator('[data-grid-card]'))
+      const handle = card(field, 'ember').getByRole('button', {name: 'Drag to move'})
+      assert.equal(await handle.getAttribute('aria-roledescription'), 'draggable')
+    },
+  },
+  'slots-a11y': {
+    ...STOREFRONT,
+    async run({field}) {
+      await assertNoDragAttributes(field.locator('[data-grid-slot]'))
+    },
+  },
+  'read-only': {
+    ...LOCKED,
+    async run({page, field}) {
+      await assertNoDragAttributes(field.locator('[data-grid-card]'))
+      const target = card(field, 'ember')
+      await target.hover()
+      assert.equal(await target.getByRole('button', {name: 'Drag to move'}).count(), 0)
+      assert.equal(await target.getByRole('button', {name: '2 × 1'}).isDisabled(), true)
+      await target.getByRole('button', {name: 'Actions'}).click()
+      await page.waitForTimeout(200)
+      assert.equal(await page.getByRole('menuitem', {name: 'Edit'}).count(), 1)
+      for (const name of ['Remove', 'Duplicate', 'Add item before', 'Add item after']) {
+        assert.equal(await page.getByRole('menuitem', {name}).count(), 0, `no ${name}`)
+      }
+      await page.keyboard.press('Escape')
+      assert.equal(await field.getByRole('button', {name: 'Add item'}).count(), 0)
+    },
+  },
+  'card-states': {
+    ...STATES,
+    async run({page, field}) {
+      const tone = (key) =>
+        card(field, key).locator('[data-tone]').first().getAttribute('data-tone')
+      assert.equal(await tone('fine'), 'default')
+      assert.equal(await tone('warning'), 'caution')
+      assert.equal(await tone('error'), 'critical')
+      assert.equal(await tone('legacy'), 'caution', 'an unknown size')
+      assert.equal(await tone('stray'), 'critical', 'an invalid item type')
+      assert.equal(await tone('info'), 'default', 'info has a marker but no frame')
+      await card(field, 'stray').getByText('Invalid item type: “videoCard”').waitFor()
+      // An invalid item can't be opened, only removed
+      await openActions(page, field, 'stray')
+      assert.equal(await page.getByRole('menuitem', {name: 'Edit'}).count(), 0)
+      await page.getByRole('menuitem', {name: 'Remove'}).click()
+      await until(STATES.id, (doc) => assert.ok(!keys(doc, 'grid').includes('stray')))
     },
   },
 }

@@ -72,7 +72,21 @@ const projectCard = defineType({
       to: [{type: 'project'}],
       validation: (rule) => rule.required(),
     }),
-    defineField({name: 'note', type: 'string', description: 'Replaces “Learn more” on the card'}),
+    defineField({
+      name: 'note',
+      type: 'string',
+      description: 'Replaces “Learn more” on the card',
+      // Each level once, for the "Every card state" document
+      validation: (rule) => [
+        rule.max(40).warning('Keep the note under 40 characters, or it wraps on the card'),
+        rule
+          .custom((note) => (note === 'TODO' ? 'Replace the TODO before publishing' : true))
+          .error(),
+        rule
+          .custom((note) => (note === 'Note' ? 'A one-word note reads like a label' : true))
+          .info(),
+      ],
+    }),
     ...gridItemFields(),
   ],
   preview: {

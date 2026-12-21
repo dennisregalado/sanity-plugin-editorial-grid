@@ -11,6 +11,12 @@ const projects = [
   ['p-night', 'Night Market', 'City of Oakland', 'dusk'],
   ['p-orchard', 'Orchard', 'Orchard Bank', 'berry'],
   ['p-type', 'Type Foundry', 'Grain Type', 'ink'],
+  [
+    'p-long',
+    'A very long project title that has to be cut short to fit the card',
+    'Long Names Ltd.',
+    'ocean',
+  ],
 ].map(([_id, title, client, palette]) => ({_id, _type: 'project', title, client, palette}))
 
 const products = [
@@ -102,6 +108,24 @@ export const fixtures = [
       projectCard('ember', 'p-ember', '2x1'),
       projectCard('night', 'p-night', 'Large'),
       projectCard('type', 'p-type'),
+    ],
+  },
+  {
+    // One card in each state an editor can run into, to check they read at a glance
+    _id: 'work-states',
+    _type: 'workCollection',
+    title: 'Every card state',
+    grid: [
+      projectCard('fine', 'p-field', '1x1'),
+      projectCard('warning', 'p-dune', '1x1', {
+        note: 'A note that runs well past forty characters',
+      }),
+      projectCard('error', 'p-ember', '1x1', {note: 'TODO'}),
+      projectCard('long', 'p-long', '1x1'),
+      projectCard('legacy', 'p-lumen', 'Large'),
+      {_key: 'stray', _type: 'videoCard', title: 'Old video card', span: '1x1'},
+      {_key: 'empty', _type: 'projectCard', span: '2x1'},
+      projectCard('info', 'p-night', '1x1', {note: 'Note'}),
     ],
   },
   {

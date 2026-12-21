@@ -9,13 +9,19 @@ import {InsertAboveIcon} from '@sanity/icons/InsertAbove'
 import {InsertBelowIcon} from '@sanity/icons/InsertBelow'
 import {ThLargeIcon} from '@sanity/icons/ThLarge'
 import {TrashIcon} from '@sanity/icons/Trash'
-import {WarningOutlineIcon} from '@sanity/icons/WarningOutline'
-import {Box, Button, Card, Flex, Text, useClickOutsideEvent} from '@sanity/ui'
+import {Box, Button, Card, Flex, Stack, Text, useClickOutsideEvent} from '@sanity/ui'
 import {Menu, MenuButton, MenuDivider, MenuGroup, MenuItem} from '@sanity/ui/menu'
 import {Popover} from '@sanity/ui/popover'
 import {Tooltip} from '@sanity/ui/tooltip'
 import {memo, useCallback, useId, useMemo, useState} from 'react'
-import type {ArrayOfObjectsItemMember, RenderPreviewCallback, SchemaType} from 'sanity'
+import {
+  type ArrayOfObjectsItemMember,
+  type FormNodePresence,
+  type InvalidItemTypeError,
+  type RenderPreviewCallback,
+  type SchemaType,
+  UserAvatar,
+} from 'sanity'
 import {useTranslation} from 'sanity/i18n'
 
 import {type CardFrame, CardFrameContext, CardPreview} from './card-preview'
@@ -24,12 +30,16 @@ import {editorialGridLocaleNamespace} from './i18n'
 import type {GridSpan} from './layout'
 import type {AddableType} from './schema-types'
 import {SpanPicker} from './span-picker'
+import {useWithoutDragAttributes} from './use-drag-attributes'
 import {collectValidation} from './validation'
+import {ValidationStatus, validationLevel} from './validation-status'
 
 export interface GridCardProps {
   id: string
   index: number
   member: ArrayOfObjectsItemMember | undefined
+  /** Why the item has no member: its type isn't one of the array's */
+  itemError?: InvalidItemTypeError
   config: GridConfig
   /** The stored size (or the default) */
   span: GridSpan
@@ -60,7 +70,16 @@ export interface GridCardProps {
 const COMPACT_WIDTH = 168
 
 /** Room the title leaves for the validation marker beside it (the marker's width and a gap) */
-const MARKER_ROOM = 40
+const MARKER_ROOM = 37
+
+/**
+ * How far a card with an error or warning draws its content in from its edge: its tone shows
+ * around it as a frame, so what's wrong reads at a glance even over full-bleed media
+ */
+const TONE_INSET = 4
+
+/** Most collaborators' avatars a card shows */
+const MAX_AVATARS = 3
 
 const LIFTED_SHADOW = [
   '0 0 0 0',
@@ -74,6 +93,7 @@ function GridCardComponent(props: GridCardProps) {
     id,
     index,
     member,
+    itemError,
     config,
     span,
     shown,
@@ -107,6 +127,7 @@ function GridCardComponent(props: GridCardProps) {
   const menuId = useId()
   const itemReadOnly = readOnly || member?.item.readOnly === true
 
+  const stripDragAttributes = useWithoutDragAttributes()
   const {ref, handleRef, isDragging} = useSortable({
     id,
     index,
@@ -115,6 +136,13 @@ function GridCardComponent(props: GridCardProps) {
     disabled: readOnly || !sortable ? true : {draggable: itemReadOnly, droppable: false},
     data: {kind: 'card'},
   })
+  const cardRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      ref(element)
+      stripDragAttributes(element)
+    },
+    [ref, stripDragAttributes],
+  )
 
   const schemaType = member?.item.schemaType
   const previewType = useMemo<SchemaType | undefined>(
@@ -127,17 +155,24 @@ function GridCardComponent(props: GridCardProps) {
   )
 
   const validation = useMemo(() => (member ? collectValidation(member.item) : []), [member])
-  const errors = validation.filter((marker) => marker.level === 'error')
-  const warnings = validation.filter((marker) => marker.level === 'warning')
-  const shownMarkers = errors.length ? errors : warnings
+  const level = validationLevel(validation)
+  // Like the Studio's array items: the most serious problem decides the card's tone
+  const tone =
+    itemError || level === 'error'
+      ? 'critical'
+      : level === 'warning' || unknownSize
+        ? 'caution'
+        : 'default'
+  const inset = tone === 'default' ? 0 : TONE_INSET
+  const presence = member?.item.presence ?? []
 
   const active = hovering || focused || sizeOpen || !canHover
   const compact = width < COMPACT_WIDTH
-  const hasMarker = shownMarkers.length > 0
+  const hasMarker = level !== undefined
   const frame = useMemo<CardFrame>(
     () => ({
-      width,
-      height,
+      width: width - inset * 2,
+      height: height - inset * 2,
       showTitle: (config.showTitles || active) && !isDragging,
       icon: schemaType?.icon,
       showIcon: config.showIcons,
@@ -149,6 +184,7 @@ function GridCardComponent(props: GridCardProps) {
       config.showTitles,
       hasMarker,
       height,
+      inset,
       isDragging,
       schemaType?.icon,
       width,
@@ -166,19 +202,21 @@ function GridCardComponent(props: GridCardProps) {
 
   const clamped = shown.columns !== span.columns
   const sizeLabel = t('size.label', {columns: span.columns, rows: span.rows})
-  const sizeTooltip = !canResize
-    ? t('size.no-field', {field: config.spanField})
-    : unknownSize
-      ? t('size.unknown', {value: unknownSize})
-      : clamped
-        ? t('size.clamped', {columns: shown.columns})
-        : compact
-          ? `${t('size')}: ${sizeLabel}`
-          : t('size')
+  const sizeTooltip = itemReadOnly
+    ? `${t('size')}: ${sizeLabel} (${t('size.read-only')})`
+    : !canResize
+      ? t('size.no-field', {field: config.spanField})
+      : unknownSize
+        ? t('size.unknown', {value: unknownSize})
+        : clamped
+          ? t('size.clamped', {columns: shown.columns})
+          : compact
+            ? `${t('size')}: ${sizeLabel}`
+            : t('size')
 
   return (
     <div
-      ref={ref}
+      ref={cardRef}
       data-grid-card={id}
       style={{
         gridColumn: `span ${shown.columns}`,
@@ -197,33 +235,42 @@ function GridCardComponent(props: GridCardProps) {
     >
       <Card
         radius={2}
-        tone={errors.length ? 'critical' : warnings.length || unknownSize ? 'caution' : 'default'}
+        tone={tone}
+        data-tone={tone}
         style={{
           height: '100%',
           position: 'relative',
           overflow: 'hidden',
+          padding: inset,
+          // The frame in the tone's icon color, toned down: it reads the same in light and dark
+          background: inset
+            ? `color-mix(in srgb, var(--card-badge-${tone}-icon-color) 32%, var(--card-bg-color))`
+            : undefined,
           boxShadow: isDragging ? LIFTED_SHADOW : undefined,
         }}
       >
         <Card
-          as="button"
-          type="button"
-          radius={2}
+          // An item of an unknown type can't be opened: it's not a button
+          {...(member ? ({as: 'button', type: 'button'} as const) : ({as: 'div'} as const))}
+          // Inside the tone's frame the content keeps the card's shape, a step rounder than the frame
+          radius={inset ? 1 : 2}
           tone="inherit"
-          disabled={!member}
-          aria-label={t('edit')}
-          onClick={() => member && onOpen(id)}
+          aria-label={member ? t('edit') : undefined}
+          onClick={member ? () => onOpen(id) : undefined}
           style={{
             display: 'block',
             width: '100%',
             height: '100%',
             padding: 0,
+            overflow: 'hidden',
             textAlign: 'start',
-            background: 'transparent',
+            background: inset ? 'var(--card-bg-color)' : 'transparent',
           }}
         >
           <CardFrameContext.Provider value={frame}>
-            {member && previewType ? (
+            {itemError ? (
+              <InvalidItem type={itemError.resolvedValueType} />
+            ) : member && previewType ? (
               renderPreview({
                 schemaType: previewType,
                 value: member.item.value,
@@ -246,36 +293,39 @@ function GridCardComponent(props: GridCardProps) {
             position: 'absolute',
             inset: 0,
             borderRadius: 'inherit',
-            boxShadow: 'inset 0 0 0 1px var(--card-border-color)',
+            boxShadow: inset
+              ? `inset 0 0 0 1px color-mix(in srgb, var(--card-badge-${tone}-icon-color) 70%, transparent)`
+              : 'inset 0 0 0 1px var(--card-border-color)',
             pointerEvents: 'none',
           }}
         />
 
         {/* Validation stays visible, like the Studio's array items */}
         {hasMarker && (
-          <Box style={{position: 'absolute', right: 8, bottom: 8}}>
-            <Tooltip
-              portal
-              placement="top"
-              content={
-                <Box padding={1}>
-                  <Text size={1}>
-                    {errors.length
-                      ? t('validation.errors', {count: errors.length})
-                      : t('validation.warnings', {count: warnings.length})}
-                    {': '}
-                    {shownMarkers[0]?.message}
-                  </Text>
-                </Box>
-              }
-            >
-              <Card radius={2} shadow={1} padding={2} tone={errors.length ? 'critical' : 'caution'}>
-                <Text size={1}>
-                  {errors.length ? <ErrorOutlineIcon /> : <WarningOutlineIcon />}
-                </Text>
-              </Card>
-            </Tooltip>
+          <Box style={{position: 'absolute', right: 8 + inset, bottom: 8 + inset}}>
+            <ValidationStatus markers={validation} />
           </Box>
+        )}
+
+        {/* Who else is editing inside this card, like the Studio's array items show; below the
+            toolbar while it shows */}
+        {presence.length > 0 && (
+          <Flex
+            gap={1}
+            style={{
+              position: 'absolute',
+              top: active && !isDragging ? 48 + inset : 8 + inset,
+              right: 8 + inset,
+              transition: 'top 100ms',
+              pointerEvents: 'auto',
+            }}
+          >
+            {uniqueUsers(presence)
+              .slice(0, MAX_AVATARS)
+              .map((user) => (
+                <UserAvatar key={user.id} user={user} size={0} withTooltip />
+              ))}
+          </Flex>
         )}
 
         {/* The card's actions, floating over its top edge like the image input's */}
@@ -286,7 +336,7 @@ function GridCardComponent(props: GridCardProps) {
           padding={2}
           style={{
             position: 'absolute',
-            inset: '0 0 auto 0',
+            inset: `${inset}px ${inset}px auto ${inset}px`,
             pointerEvents: 'none',
             opacity: active && !isDragging ? 1 : 0,
             transition: 'opacity 100ms',
@@ -363,13 +413,10 @@ function GridCardComponent(props: GridCardProps) {
                 }
                 menu={
                   <Menu>
-                    <MenuItem
-                      icon={EditIcon}
-                      text={t('edit')}
-                      disabled={!member}
-                      onClick={() => onOpen(id)}
-                    />
-                    {canAdd && !readOnly && (
+                    {member && (
+                      <MenuItem icon={EditIcon} text={t('edit')} onClick={() => onOpen(id)} />
+                    )}
+                    {member && canAdd && !readOnly && (
                       <>
                         <MenuItem
                           icon={CopyIcon}
@@ -408,7 +455,7 @@ function GridCardComponent(props: GridCardProps) {
                     )}
                     {canRemove && !itemReadOnly && (
                       <>
-                        <MenuDivider />
+                        {member && <MenuDivider />}
                         <MenuItem
                           icon={TrashIcon}
                           text={t('remove')}
@@ -453,3 +500,30 @@ function GridCardComponent(props: GridCardProps) {
 }
 
 export const GridCard = memo(GridCardComponent)
+
+/** An item of a type the array doesn't allow, explained as the Studio's own array input does */
+function InvalidItem({type}: {type: string}) {
+  const {t} = useTranslation(editorialGridLocaleNamespace)
+  return (
+    <Flex align="center" justify="center" padding={3} style={{height: '100%'}}>
+      <Stack gap={3} style={{minWidth: 0, textAlign: 'center'}}>
+        <Text size={3} muted>
+          <ErrorOutlineIcon />
+        </Text>
+        <Text size={1} weight="medium">
+          {t('invalid-type.title', {type})}
+        </Text>
+        <Text size={1} muted>
+          {t('invalid-type.description')}
+        </Text>
+      </Stack>
+    </Flex>
+  )
+}
+
+/** Each collaborator once, however many places in the card they're in */
+function uniqueUsers(presence: FormNodePresence[]): FormNodePresence['user'][] {
+  const seen = new Map<string, FormNodePresence['user']>()
+  for (const each of presence) if (!seen.has(each.user.id)) seen.set(each.user.id, each.user)
+  return [...seen.values()]
+}

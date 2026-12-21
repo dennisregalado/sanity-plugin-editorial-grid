@@ -19,9 +19,16 @@ interface Props {
 const CELL = 22
 const GAP = 3
 
+/** Padding around the picker (Sanity UI space 3) */
+const PADDING = 12
+/** Narrowest the picker gets, so the header fits */
+const MIN_WIDTH = 168
+
 /**
  * A grid of cells like a word processor's table picker: hover or focus a cell to see that size,
- * click to pick it. Sizes the grid doesn't allow are dimmed.
+ * click to pick it. Sizes the grid doesn't allow are dimmed, and turn red when hovered. The picker
+ * keeps one size whatever is hovered: the header only ever shows a size like "2 × 1", so nothing
+ * moves.
  */
 export function SpanPicker({config, value, onPick, readOnly = false, autoFocus = false}: Props) {
   const {t} = useTranslation(editorialGridLocaleNamespace)
@@ -62,17 +69,33 @@ export function SpanPicker({config, value, onPick, readOnly = false, autoFocus =
     [columns, focusCell, rows],
   )
 
-  const label = shown ? t('size.label', {columns: shown.columns, rows: shown.rows}) : t('size')
+  const label = shown ? t('size.label', {columns: shown.columns, rows: shown.rows}) : ''
   const shownAllowed = !shown || isAllowedSize(config, shown)
+  const width = Math.max(MIN_WIDTH, columns * CELL + (columns - 1) * GAP + PADDING * 2)
 
   return (
-    <Stack gap={3} padding={3} style={{minWidth: 168}} onMouseLeave={() => setHovered(null)}>
+    <Stack
+      gap={3}
+      padding={3}
+      style={{width, boxSizing: 'border-box'}}
+      onMouseLeave={() => setHovered(null)}
+    >
       <Flex align="center" justify="space-between" gap={3}>
         <Text size={1} weight="medium">
           {t('size')}
         </Text>
-        <Text size={1} muted={!hovered} aria-live="polite">
-          {shownAllowed ? label : t('size.not-allowed')}
+        <Text
+          size={1}
+          muted={!hovered && shownAllowed}
+          style={{
+            fontVariantNumeric: 'tabular-nums',
+            color: shownAllowed ? undefined : 'var(--card-badge-critical-icon-color)',
+          }}
+          // Screen readers hear whether a size is available; the label itself stays one size
+          aria-live="polite"
+          aria-label={shown && !shownAllowed ? `${label}: ${t('size.not-allowed')}` : undefined}
+        >
+          {label}
         </Text>
       </Flex>
       <Box
@@ -102,7 +125,12 @@ export function SpanPicker({config, value, onPick, readOnly = false, autoFocus =
                 else cellRefs.current.delete(key)
               }}
               type="button"
-              aria-label={t('size.describe', {columns: span.columns, rows: span.rows})}
+              aria-label={
+                allowed
+                  ? t('size.describe', {columns: span.columns, rows: span.rows})
+                  : `${t('size.describe', {columns: span.columns, rows: span.rows})}: ${t('size.not-allowed')}`
+              }
+              title={allowed ? undefined : t('size.not-allowed')}
               aria-pressed={isValue}
               aria-disabled={!allowed || readOnly}
               autoFocus={autoFocus && (value ? isValue : span.columns === 1 && span.rows === 1)}
@@ -116,7 +144,7 @@ export function SpanPicker({config, value, onPick, readOnly = false, autoFocus =
                 background: inShown
                   ? shownAllowed
                     ? 'var(--card-focus-ring-color)'
-                    : 'var(--card-badge-critical-bg-color)'
+                    : 'color-mix(in srgb, var(--card-badge-critical-icon-color) 55%, var(--card-bg-color))'
                   : allowed
                     ? 'var(--card-bg2-color)'
                     : 'transparent',
