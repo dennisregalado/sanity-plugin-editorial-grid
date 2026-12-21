@@ -1,0 +1,415 @@
+# sanity-plugin-custom-grid
+
+A visual grid input for Sanity array fields. Editors see cards laid out the way the site lays them
+out: they span columns and rows (1×1, 2×1, 2×2, 4×2 …), follow the site's breakpoints, and can be
+resized, reordered and added in place. Built for project grids, product listings with editorial
+cards between the products, and other card layouts kept in a single document.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/grid.dark.png">
+  <img alt="A grid of project cards in Sanity Studio: a 4×2 card across the top, 1×1 and 2×1 cards below, with a breakpoint switch above the grid and a card toolbar showing its drag handle, its size and an actions menu" src="docs/grid.light.png" width="600">
+</picture>
+
+- **What you see is what the site shows.** Cards span the columns and rows they span on the
+  site, rows are as tall as a 1×1 card at the site's aspect ratio, and media is cropped to each
+  card's shape.
+- **The site's breakpoints.** Pass the breakpoints the site uses (columns, aspect ratio, gap from
+  each width up) and switch between them above the grid. The Studio starts at the widest
+  breakpoint that fits the pane and remembers the one you pick. A card wider than a breakpoint's
+  columns is clamped to them there, as on the site.
+- **Resize on the card.** Each card's toolbar shows its size; click it for a picker like a table
+  picker, limited to the sizes you allow. Arrow keys and Enter work too.
+- **Drag to reorder**, with the grid reflowing as you drag (pointer and keyboard).
+- **Empty cells are flagged.** Holes that CSS grid's auto-placement leaves behind (a 2×2 card
+  after a lone 1×1 in a 4-column row) show in the grid and in a count above it, per breakpoint.
+- **Slots for items from elsewhere.** Products from Shopify, for example: the grid shows them
+  (from a GROQ query) as fixed slots, and the array holds only the cards placed between them,
+  each with its position.
+- Items are edited in the Studio's own dialogs, with the schema's previews, initial values and
+  validation. Several item types get a type menu on "Add item", and the card menu has Edit,
+  Duplicate, Add item before / after and Remove.
+- The toolbar shows on hover and keyboard focus, and always on touch screens.
+- Edits are targeted patches (`insert` / `unset` / `set` by `_key`), like the Studio's own array
+  input, so concurrent edits by other people are kept.
+- Respects read-only fields and documents, `sortable: false` and `disableActions`.
+- Framework-agnostic helpers for the site (`sanity-plugin-custom-grid/layout`): the same
+  breakpoints give you the CSS, each card's style, `<img sizes>` and the merged product list.
+- Translatable, with an English locale bundle.
+
+## Installation
+
+```sh
+npm install sanity-plugin-custom-grid
+```
+
+### Compatibility
+
+| sanity-plugin-custom-grid | Sanity Studio | React    | Node.js | @sanity/ui | @sanity/icons |
+| ------------------------- | ------------- | -------- | ------- | ---------- | ------------- |
+| 0.x                       | 7.x           | ≥ 19.3.1 | ≥ 22.21 | 4.x        | 5.x           |
+
+`sanity` already installs `@sanity/ui` and `@sanity/icons`; the plugin uses the Studio's own copies.
+
+## Usage
+
+Add the plugin in `sanity.config.ts`:
+
+```ts
+import {defineConfig} from 'sanity'
+import {customGrid} from 'sanity-plugin-custom-grid'
+
+export default defineConfig({
+  // ...
+  plugins: [customGrid()],
+})
+```
+
+Give each card type a size field with `gridItemFields()`, and turn the grid on for an array with
+`options.customGrid`:
+
+```ts
+import {defineArrayMember, defineField, defineType} from 'sanity'
+import {gridItemFields} from 'sanity-plugin-custom-grid'
+
+export const projectCard = defineType({
+  name: 'projectCard',
+  title: 'Project',
+  type: 'object',
+  fields: [
+    defineField({name: 'project', type: 'reference', to: [{type: 'project'}]}),
+    ...gridItemFields(), // `span`: the card's size, e.g. "2x1"
+  ],
+  preview: {select: {title: 'project.title', media: 'project.image'}},
+})
+
+export const workPage = defineType({
+  name: 'workPage',
+  type: 'document',
+  fields: [
+    defineField({
+      name: 'grid',
+      type: 'array',
+      of: [defineArrayMember({type: 'projectCard'}), defineArrayMember({type: 'textCard'})],
+      options: {
+        customGrid: {
+          breakpoints: [
+            {title: 'Mobile', minWidth: 0, columns: 2, aspectRatio: 2 / 3, gap: 10},
+            {title: 'Desktop', minWidth: 800, columns: 4, aspectRatio: 2 / 3, gap: 16},
+          ],
+          sizes: ['1x1', '2x1', '2x2', '4x1', '4x2'],
+        },
+      },
+    }),
+  ],
+})
+```
+
+`customGrid: true` uses the defaults: 2 columns, and 4 from 800px, with square cards.
+
+The size field is a `gridSpan` (a string the plugin registers). In an item's dialog it shows the
+same picker as the card. You can add it by hand instead of with `gridItemFields()`:
+
+```ts
+defineField({name: 'span', title: 'Size', type: 'gridSpan'})
+```
+
+Cards are previewed with the item type's own `preview`, in the Studio's media layout: give cards
+an image (`media`) to see them as the site shows them. Cards without one show their title and
+subtitle.
+
+### Options
+
+Set these in the array field's `options.customGrid`:
+
+| Option          | Type                         | Default                    | Description                                                                                         |
+| --------------- | ---------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
+| `breakpoints`   | `GridBreakpoint[]`           | 2 columns; 4 from 800px    | The site's breakpoints (below).                                                                     |
+| `sizes`         | `string[]`                   | Up to max columns × 2 rows | The sizes editors can pick, as `"columns x rows"`.                                                  |
+| `defaultSize`   | `string`                     | `'1x1'`                    | The size of a card without one. New cards store it.                                                 |
+| `spanField`     | `string`                     | `'span'`                   | The field holding each card's size.                                                                 |
+| `dense`         | `boolean`                    | `false`                    | Like `grid-auto-flow: row dense`: later, smaller cards fill holes. Use it if the site does.         |
+| `slots`         | `boolean \| CustomGridSlots` | —                          | Show placeholder slots for items from elsewhere and place the cards between them ([Slots](#slots)). |
+| `positionField` | `string`                     | `'position'`               | With `slots`: the field holding each card's position.                                               |
+
+A breakpoint (`GridBreakpoint`):
+
+| Field         | Type     | Description                                                                                      |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `minWidth`    | `number` | The viewport width (px) it starts at. The first starts at `0`.                                   |
+| `columns`     | `number` | Number of columns.                                                                               |
+| `aspectRatio` | `number` | Width ÷ height of a 1×1 card, e.g. `2 / 3`. Rows are that tall. Leave it out for content height. |
+| `gap`         | `number` | Gap between cards (px). The Studio always draws an 8px gap; the site uses this one.              |
+| `title`       | `string` | Its tab in the Studio, e.g. `Mobile`.                                                            |
+| `name`        | `string` | A short id.                                                                                      |
+
+Sanity's own array options apply too: `sortable: false` hides the drag handles, and
+`disableActions: ['add']` / `['remove']` hide adding (and duplicating) and removing.
+
+### Resizing
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/size-picker.dark.png">
+  <img alt="The size picker open on a card: a 4 by 2 grid of cells with 2 × 2 highlighted, and the 3-column cells drawn dashed because that size isn't allowed" src="docs/size-picker.light.png" width="300">
+</picture>
+
+The picker is as wide as the widest breakpoint's columns. Sizes not in `sizes` are drawn dashed
+and can't be picked. At a breakpoint narrower than a card, the card is drawn clamped (a 4×2 card
+is 2×2 on a 2-column breakpoint) and its size button says so.
+
+A stored size that isn't one of `sizes` is drawn as stored, with a warning on the card, until
+someone picks an allowed size. A value that isn't a size at all (such as `"Large"` from an older
+schema) is drawn at the default size with the same warning, and fails the `gridSpan` field's
+validation.
+
+### Slots
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/slots.dark.png">
+  <img alt="A product grid in Sanity Studio: products shown dimmed in dashed slots, with a 2×2 and a 2×1 editorial card placed between them" src="docs/slots.light.png" width="600">
+</picture>
+
+For grids whose main items don't live in the document (products from Shopify, posts from a
+query), the array holds only the cards placed between them. Turn on `slots`, and add the
+`position` field to the card types:
+
+```ts
+export const advertisement = defineType({
+  name: 'advertisement',
+  type: 'object',
+  fields: [
+    defineField({name: 'title', type: 'string'}),
+    defineField({name: 'image', type: 'image'}),
+    ...gridItemFields({position: true}), // `span`, and a hidden `position`
+  ],
+})
+
+export const collection = defineType({
+  name: 'collection',
+  type: 'document',
+  fields: [
+    defineField({
+      name: 'items',
+      type: 'array',
+      of: [defineArrayMember({type: 'advertisement'})],
+      options: {
+        customGrid: {
+          breakpoints: [
+            {title: 'Mobile', minWidth: 0, columns: 2, aspectRatio: 348 / 470},
+            {title: 'Desktop', minWidth: 1024, columns: 4, aspectRatio: 348 / 470},
+          ],
+          sizes: ['1x1', '2x1', '2x2'],
+          slots: {
+            title: 'Product',
+            // What visitors will see in the slots, in order
+            query: `*[_type == "product" && references($collection)] | order(title asc) [0...24]`,
+            params: (document) => ({collection: document?._id.replace(/^drafts\./, '')}),
+          },
+        },
+      },
+    }),
+  ],
+})
+```
+
+| `slots` field | Type                   | Description                                                                   |
+| ------------- | ---------------------- | ----------------------------------------------------------------------------- |
+| `query`       | `string`               | GROQ for the documents shown in the slots, in order (documents or ids).       |
+| `params`      | `(document) => object` | Parameters for `query`, from the document being edited.                       |
+| `count`       | `number`               | How many slots to show without a `query` (numbered placeholders). Default 12. |
+| `title`       | `string`               | A slot's name, e.g. `Product`. Default `Item`.                                |
+
+Slots can't be moved or edited; cards are dragged between them. A card's `position` is its
+0-based index in the merged grid: a card at position 2 is the third thing a visitor sees. Moving,
+adding and removing cards keep the positions of the cards after them in step, and the array stays
+in grid order.
+
+### How the data is stored
+
+```json
+{
+  "grid": [
+    {"_key": "a1", "_type": "projectCard", "project": {"_ref": "…"}, "span": "4x2"},
+    {"_key": "b2", "_type": "textCard", "heading": "…", "span": "2x1"},
+    {"_key": "c3", "_type": "projectCard", "project": {"_ref": "…"}, "span": "1x1"}
+  ],
+  "items": [{"_key": "d4", "_type": "advertisement", "title": "…", "span": "2x2", "position": 2}]
+}
+```
+
+The size is the widest-breakpoint size; the site clamps it at narrower ones, the same way the
+Studio does. No per-breakpoint sizes are stored.
+
+## On the site
+
+`sanity-plugin-custom-grid/layout` has no dependencies (no React, no Sanity), so it runs in any
+frontend and on the edge. Share the breakpoints between the schema and the site:
+
+```ts
+// grid.ts, imported by the schema and the site
+import type {GridBreakpoint} from 'sanity-plugin-custom-grid/layout'
+
+export const WORK_GRID: GridBreakpoint[] = [
+  {title: 'Mobile', minWidth: 0, columns: 2, aspectRatio: 2 / 3, gap: 10},
+  {title: 'Desktop', minWidth: 800, columns: 4, aspectRatio: 2 / 3, gap: 16},
+]
+```
+
+| Helper                                    | Returns                                                                                             |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `gridCss(breakpoints, options?)`          | A stylesheet for the grid and its cards: columns, gaps, spans and (with `aspectRatio`) row heights. |
+| `gridItemStyle(span, breakpoints)`        | A card's custom properties for `gridCss` (its clamped span at each breakpoint).                     |
+| `styleString(style)`                      | A style object as a `style` attribute string.                                                       |
+| `resolveSpans(span, breakpoints)`         | A card's clamped span at each breakpoint, for your own classes (Tailwind).                          |
+| `imageSizes(span, breakpoints, options?)` | An `<img sizes>` value: the card's width at each breakpoint.                                        |
+| `interleave(items, cards, options?)`      | Products and cards merged by the cards' `position`.                                                 |
+| `placeItems(spans, columns, options?)`    | Where CSS grid puts each card, and the holes it leaves (what the Studio flags).                     |
+| `parseSpan`, `formatSpan`, `clampSpan`    | Read, write and clamp `"2x1"` sizes.                                                                |
+
+`gridCss` options: `selector` (default `[data-custom-grid]`), `container: true` for `@container`
+queries in place of `@media` (the grid's parent needs `container-type: inline-size`), and
+`dense`.
+
+### React
+
+```tsx
+import {gridCss, gridItemStyle, imageSizes} from 'sanity-plugin-custom-grid/layout'
+
+import {WORK_GRID} from './grid'
+
+const css = gridCss(WORK_GRID)
+
+export function WorkGrid({cards}: {cards: Card[]}) {
+  return (
+    <>
+      <style>{css}</style>
+      <ul data-custom-grid>
+        {cards.map((card) => (
+          <li key={card._key} style={gridItemStyle(card.span, WORK_GRID)}>
+            <img
+              src={card.image.url}
+              sizes={imageSizes(card.span, WORK_GRID, {inset: 32})}
+              alt=""
+              style={{width: '100%', height: '100%', objectFit: 'cover'}}
+            />
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+```
+
+Products with cards between them (slots):
+
+```tsx
+import {interleave} from 'sanity-plugin-custom-grid/layout'
+
+const entries = interleave(products, collection.items) // [product, product, ad, product, …]
+```
+
+### Svelte
+
+```svelte
+<script lang="ts">
+  import {gridCss, gridItemStyle, styleString} from 'sanity-plugin-custom-grid/layout'
+  import {WORK_GRID} from './grid'
+
+  let {cards} = $props()
+</script>
+
+<svelte:head>{@html `<style>${gridCss(WORK_GRID)}</style>`}</svelte:head>
+
+<ul data-custom-grid>
+  {#each cards as card (card._key)}
+    <li style={styleString(gridItemStyle(card.span, WORK_GRID))}>…</li>
+  {/each}
+</ul>
+```
+
+### Tailwind
+
+Tailwind needs class names it can see in your source, so map spans to classes rather than build
+them:
+
+```ts
+import {resolveSpans} from 'sanity-plugin-custom-grid/layout'
+
+const COLS: Record<number, string> = {1: 'col-span-1', 2: 'col-span-2', 4: 'col-span-4'}
+const LG_COLS: Record<number, string> = {1: 'lg:col-span-1', 2: 'lg:col-span-2', 4: 'lg:col-span-4'}
+const ROWS: Record<number, string> = {1: 'row-span-1', 2: 'row-span-2'}
+
+export function spanClasses(span: string | undefined) {
+  const [mobile, desktop] = resolveSpans(span, WORK_GRID)
+  return [COLS[mobile.columns], ROWS[mobile.rows], LG_COLS[desktop.columns]].join(' ')
+}
+```
+
+## Translations
+
+The plugin's strings are in the `custom-grid` locale namespace (exported as
+`customGridLocaleNamespace`). To translate or reword them, add a bundle for your locale:
+
+```ts
+import {defineConfig, defineLocaleResourceBundle} from 'sanity'
+import {customGrid, customGridLocaleNamespace} from 'sanity-plugin-custom-grid'
+
+export default defineConfig({
+  // ...
+  plugins: [customGrid()],
+  i18n: {
+    bundles: [
+      defineLocaleResourceBundle({
+        locale: 'nb-NO',
+        namespace: customGridLocaleNamespace,
+        resources: {
+          'add-item': 'Legg til',
+          // ...see src/i18n.ts for every key
+        },
+      }),
+    ],
+  },
+})
+```
+
+## Develop & test
+
+This plugin uses [@sanity/plugin-kit](https://github.com/sanity-io/plugins/tree/main/packages/@sanity/plugin-kit)
+and [@sanity/pkg-utils](https://github.com/sanity-io/pkg-utils) for building, oxlint for linting and
+oxfmt for formatting.
+
+```sh
+npm run dev        # test Studio on http://localhost:3333 (offline, no Sanity project needed)
+npm test           # unit tests (vitest)
+npm run test:e2e   # end-to-end tests in the test Studio (needs `npm run dev` running)
+npm run lint       # oxlint (with type checking)
+npm run format     # oxfmt
+npm run build      # verify the package and build dist/
+```
+
+The test Studio in `dev/` uses the plugin straight from `src/`. It talks to an in-memory stand-in
+for the Content Lake (`dev/fake-lake`), so it runs without a project, login or network. Its
+schema has three grids: a portfolio of project and text cards (2 / 4 columns, portrait), a shop
+listing with products and ads in one array (2 / 3 / 4 columns), and a storefront with Shopify-style
+product slots and positioned ads (2 / 4 columns). Fixtures cover legacy sizes, holes and a
+read-only grid. `npm run screenshots <dir>` captures every scenario in light and dark mode, for
+reviewing visual changes.
+
+To try the plugin in another Studio, see
+[Testing a plugin in Sanity Studio](https://github.com/sanity-io/plugins/tree/main/packages/@sanity/plugin-kit#testing-a-plugin-in-sanity-studio)
+(`npm run link-watch`).
+
+## Release
+
+Releases are published to npm from GitHub Actions ([`publish.yml`](.github/workflows/publish.yml))
+with npm provenance; don't run `npm publish` locally.
+
+1. Describe user-facing changes in a changeset: `npm run changeset`, and commit the file with your
+   PR.
+2. To release, run `npx changeset version` in a PR. It bumps `"version"` in `package.json` and
+   writes `CHANGELOG.md`.
+3. Merge it to `main`. The publish workflow runs the checks, publishes that version to npm, and
+   creates the `v<version>` tag and GitHub release.
+
+## License
+
+[MIT](LICENSE) © Dennis Regalado

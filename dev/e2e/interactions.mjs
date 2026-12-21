@@ -1,0 +1,259 @@
+/**
+ * Drives the grid input in the test Studio and checks what each interaction stores.
+ *
+ * Needs the fake lake and the Studio running (`npm run dev`).
+ *
+ * Usage: node dev/e2e/interactions.mjs [studioUrl] [test...]
+ */
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+
+const require = createRequire(import.meta.url)
+const {chromium} = require('playwright')
+
+const [studioUrl = 'http://localhost:3333', ...only] = process.argv.slice(2)
+const LAKE = `https://localhost:${process.env.FAKE_LAKE_PORT || 3334}`
+// The fake lake uses a self-signed certificate
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
+
+const docUrl = (type, id) => `${studioUrl}/structure/${type};${id}`
+
+/** The document as the Studio last saved it: the draft when there is one */
+async function stored(id) {
+  for (const candidate of [`drafts.${id}`, id]) {
+    const res = await fetch(`${LAKE}/__fake/doc/${candidate}`)
+    if (res.ok) return res.json()
+  }
+  throw new Error(`No document ${id}`)
+}
+
+/** Waits until `check` passes on the stored document (edits are saved after a debounce) */
+async function until(id, check, timeout = 8000) {
+  const start = Date.now()
+  let last
+  for (;;) {
+    const doc = await stored(id)
+    try {
+      check(doc)
+      return doc
+    } catch (error) {
+      last = error
+    }
+    if (Date.now() - start > timeout) throw last
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+}
+
+const keys = (doc, field) => (doc[field] ?? []).map((item) => item._key)
+const card = (field, key) => field.locator(`[data-grid-card="${key}"]`)
+
+async function openActions(page, field, key) {
+  const target = card(field, key)
+  await target.hover()
+  await target.getByRole('button', {name: 'Actions'}).click()
+  await page.waitForTimeout(200)
+}
+
+async function drag(page, from, to, {offset = {x: 0.5, y: 0.5}} = {}) {
+  await from.hover()
+  const handle = from.getByRole('button', {name: 'Drag to move'})
+  const box = await handle.boundingBox()
+  const goal = await to.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 20, box.y + 20, {steps: 5})
+  await page.mouse.move(goal.x + goal.width * offset.x, goal.y + goal.height * offset.y, {
+    steps: 25,
+  })
+  await page.waitForTimeout(300)
+  await page.mouse.up()
+}
+
+const WORK = {url: docUrl('workCollection', 'work-all'), id: 'work-all', field: 'grid'}
+const STOREFRONT = {
+  url: docUrl('storefrontCollection', 'storefront-skin'),
+  id: 'storefront-skin',
+  field: 'items',
+}
+
+const tests = {
+  'resize': {
+    ...WORK,
+    async run({page, field}) {
+      const target = card(field, 'ember')
+      await target.hover()
+      await target.getByRole('button', {name: '2 × 1'}).click()
+      await page.getByRole('button', {name: '2 columns wide, 2 rows tall'}).click()
+      await until('work-all', (d) =>
+        assert.equal(d.grid.find((i) => i._key === 'ember').span, '2x2'),
+      )
+      await target.getByRole('button', {name: '2 × 2'}).waitFor()
+    },
+  },
+  'resize-keyboard': {
+    ...WORK,
+    async run({page, field}) {
+      const target = card(field, 'field')
+      await target.hover()
+      await target.getByRole('button', {name: '1 × 1'}).click()
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await until('work-all', (d) =>
+        assert.equal(d.grid.find((i) => i._key === 'field').span, '2x2'),
+      )
+    },
+  },
+  'remove': {
+    ...WORK,
+    async run({page, field}) {
+      await openActions(page, field, 'field')
+      await page.getByRole('menuitem', {name: 'Remove'}).click()
+      await until('work-all', (d) => assert.ok(!keys(d, 'grid').includes('field')))
+      await card(field, 'field').waitFor({state: 'detached'})
+    },
+  },
+  'duplicate': {
+    ...WORK,
+    async run({page, field}) {
+      await openActions(page, field, 'dune')
+      await page.getByRole('menuitem', {name: 'Duplicate'}).click()
+      const doc = await until('work-all', (d) => assert.equal(d.grid.length, 10))
+      const at = keys(doc, 'grid').indexOf('dune')
+      const copy = doc.grid[at + 1]
+      assert.notEqual(copy._key, 'dune')
+      assert.deepEqual(copy.project, doc.grid[at].project)
+      assert.equal(copy.span, doc.grid[at].span)
+    },
+  },
+  'add-before-typed': {
+    ...WORK,
+    async run({page, field}) {
+      await openActions(page, field, 'lumen')
+      await page.getByRole('button', {name: 'Add item before'}).click()
+      await page.getByRole('menuitem', {name: 'Text'}).click()
+      const doc = await until('work-all', (d) => {
+        assert.equal(d.grid.length, 10)
+        assert.ok(d.grid.every((item) => item.span))
+      })
+      const at = keys(doc, 'grid').indexOf('lumen')
+      assert.equal(doc.grid[at - 1]._type, 'textCard')
+      assert.equal(doc.grid[at - 1].span, '1x1', 'stores the default size')
+      // The new item opens for editing
+      await page.getByRole('dialog').getByText('Heading').first().waitFor()
+    },
+  },
+  'add-end': {
+    ...WORK,
+    async run({page, field}) {
+      await field.getByRole('button', {name: 'Add item'}).click()
+      await page.getByRole('menuitem', {name: 'Project'}).click()
+      const doc = await until('work-all', (d) => assert.equal(d.grid.length, 10))
+      assert.equal(doc.grid.at(-1)._type, 'projectCard')
+    },
+  },
+  'drag': {
+    ...WORK,
+    async run({page, field}) {
+      await drag(page, card(field, 'field'), card(field, 'night'))
+      const doc = await until('work-all', (d) =>
+        assert.ok(keys(d, 'grid').indexOf('field') > keys(d, 'grid').indexOf('lumen')),
+      )
+      assert.equal(doc.grid.length, 9)
+    },
+  },
+  'drag-keyboard': {
+    ...WORK,
+    async run({page, field}) {
+      const target = card(field, 'dune')
+      await target.hover()
+      await target.getByRole('button', {name: 'Drag to move'}).focus()
+      await page.keyboard.press('Space')
+      await page.waitForTimeout(200)
+      await page.keyboard.press('ArrowLeft')
+      await page.waitForTimeout(200)
+      await page.keyboard.press('Space')
+      await until('work-all', (d) =>
+        assert.ok(keys(d, 'grid').indexOf('dune') < keys(d, 'grid').indexOf('field')),
+      )
+    },
+  },
+  'slots-drag': {
+    ...STOREFRONT,
+    async run({page, field}) {
+      await field.locator('[data-grid-slot]').first().waitFor()
+      // Move the 2x2 ad from position 2 to the start of the grid
+      await drag(page, card(field, 'ad-routine'), field.locator('[data-grid-slot]').first(), {
+        offset: {x: 0.3, y: 0.3},
+      })
+      const doc = await until('storefront-skin', (d) =>
+        assert.equal(d.items.find((i) => i._key === 'ad-routine').position, 0),
+      )
+      assert.equal(doc.items.find((i) => i._key === 'ad-spf').position, 9)
+      assert.deepEqual(keys(doc, 'items'), ['ad-routine', 'ad-spf'])
+    },
+  },
+  'slots-insert': {
+    ...STOREFRONT,
+    async run({page, field}) {
+      await openActions(page, field, 'ad-routine')
+      await page.getByRole('menuitem', {name: 'Add item after'}).click()
+      const doc = await until('storefront-skin', (d) => assert.equal(d.items.length, 3))
+      assert.equal(doc.items[1].position, 3, 'the new card follows ad-routine')
+      assert.equal(doc.items[2]._key, 'ad-spf')
+      assert.equal(doc.items[2].position, 10, 'later cards shift')
+      await page.keyboard.press('Escape')
+    },
+  },
+  'slots-remove': {
+    ...STOREFRONT,
+    async run({page, field}) {
+      await openActions(page, field, 'ad-routine')
+      await page.getByRole('menuitem', {name: 'Remove'}).click()
+      const doc = await until('storefront-skin', (d) => assert.equal(d.items.length, 1))
+      assert.equal(doc.items[0].position, 8, 'later cards move up into the freed cell')
+    },
+  },
+}
+
+async function run() {
+  const browser = await chromium.launch()
+  const names = only.length ? only : Object.keys(tests)
+  let failed = 0
+
+  for (const name of names) {
+    const test = tests[name]
+    const reset = await fetch(`${LAKE}/__fake/reset`, {method: 'POST'})
+    if (!reset.ok) throw new Error(`Could not reset the fake lake: ${reset.status}`)
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      viewport: {width: 1280, height: 1700},
+    })
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    try {
+      await page.goto(test.url)
+      const field = page.locator(`[data-testid="field-${test.field}"]`)
+      await field.locator('[data-grid-card]').first().waitFor({timeout: 120000})
+      await page.waitForTimeout(1500)
+      await test.run({page, field})
+      assert.deepEqual(errors, [], 'page errors')
+      console.log(`✓ ${name}`)
+    } catch (error) {
+      failed++
+      console.log(`✗ ${name}\n  ${String(error.message).split('\n').join('\n  ')}`)
+      await page
+        .screenshot({path: `${process.env.FAILURES || '.'}/custom-grid-${name}.png`})
+        .catch(() => {})
+    }
+    await context.close()
+  }
+  await browser.close()
+  if (failed) process.exit(1)
+}
+
+run().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})

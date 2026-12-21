@@ -1,0 +1,141 @@
+import {Box, Card, Flex, Skeleton, Stack, Text} from '@sanity/ui'
+import {type ComponentType, createContext, isValidElement, useContext, useMemo} from 'react'
+import type {PreviewProps} from 'sanity'
+import {useTranslation} from 'sanity/i18n'
+
+import {customGridLocaleNamespace} from './i18n'
+
+/** The card a preview fills: its size on screen, and whether its title shows */
+export interface CardFrame {
+  width: number
+  height: number
+  showTitle: boolean
+  /** The item type's icon, for cards without media */
+  icon?: ComponentType | React.ReactNode
+}
+
+export const CardFrameContext = createContext<CardFrame>({width: 0, height: 0, showTitle: false})
+
+/** The padding the Studio's media preview keeps around its media (`<Box padding={2}>`) */
+const MEDIA_INSET = 8
+
+/**
+ * A card's preview: the schema's own preview in the Studio's `media` layout, with the media
+ * cropped to the card's shape (as an image field's crop and hotspot would on the site). Cards
+ * without media show their title and subtitle instead.
+ */
+export function CardPreview(props: PreviewProps): React.JSX.Element {
+  const {t} = useTranslation(customGridLocaleNamespace)
+  const frame = useContext(CardFrameContext)
+  const {media, isPlaceholder, title, subtitle} = props
+  const hasMedia = Boolean(media) && !isIconOnly(media, frame.icon)
+
+  const mediaDimensions = useMemo(() => {
+    const width = Math.max(1, frame.width)
+    const height = Math.max(1, frame.height)
+    return {
+      width: Math.round(width),
+      height: Math.round(height),
+      aspect: width / height,
+      fit: 'crop' as const,
+      dpr: typeof window === 'undefined' ? 1 : Math.min(window.devicePixelRatio || 1, 2),
+    }
+  }, [frame.height, frame.width])
+
+  if (isPlaceholder) {
+    return (
+      <Box padding={2} style={{height: '100%'}}>
+        <Skeleton animated radius={1} style={{width: '100%', height: '100%'}} />
+      </Box>
+    )
+  }
+
+  const titleText = asNode(title) ?? t('untitled')
+  const subtitleText = asNode(subtitle)
+
+  if (!hasMedia) {
+    const icon = isComponent(media) ? media : (media ?? frame.icon)
+    const Icon = isComponent(icon) ? icon : undefined
+    return (
+      <Flex align="center" justify="center" padding={3} style={{height: '100%'}}>
+        <Stack gap={3} style={{minWidth: 0, textAlign: 'center'}}>
+          {Icon ? (
+            <Text size={3} muted>
+              <Icon />
+            </Text>
+          ) : isValidElement(icon) ? (
+            <Text size={3} muted>
+              {icon}
+            </Text>
+          ) : null}
+          <Text size={1} weight="medium" textOverflow="ellipsis">
+            {titleText}
+          </Text>
+          {subtitleText ? (
+            <Text size={1} muted textOverflow="ellipsis">
+              {subtitleText}
+            </Text>
+          ) : null}
+        </Stack>
+      </Flex>
+    )
+  }
+
+  return (
+    <Box style={{position: 'relative', height: '100%', overflow: 'hidden'}}>
+      {/* Edge to edge, like the card on the site: cancels the media preview's padding */}
+      <Box style={{margin: -MEDIA_INSET}}>
+        {props.renderDefault({
+          ...props,
+          layout: 'media',
+          // Without a subtitle the media preview leaves out its tooltip: the card shows the title
+          subtitle: undefined,
+          mediaDimensions,
+          withBorder: false,
+          withRadius: false,
+        })}
+      </Box>
+      <Box
+        style={{
+          position: 'absolute',
+          left: MEDIA_INSET,
+          bottom: MEDIA_INSET,
+          maxWidth: `calc(100% - ${MEDIA_INSET * 2}px)`,
+          opacity: frame.showTitle ? 1 : 0,
+          transition: 'opacity 100ms',
+          pointerEvents: 'none',
+        }}
+      >
+        <Card radius={2} shadow={1} paddingX={2} paddingY={2}>
+          <Text size={1} weight="medium" textOverflow="ellipsis">
+            {titleText}
+          </Text>
+        </Card>
+      </Box>
+    </Box>
+  )
+}
+
+/** A component (a function, or a memo or forwardRef object), not an element */
+function isComponent(value: unknown): value is ComponentType {
+  if (typeof value === 'function') return true
+  return (
+    typeof value === 'object' && value !== null && '$$typeof' in value && !isValidElement(value)
+  )
+}
+
+/**
+ * Media that's just an icon (the item type's, which the Studio puts in when a preview has no
+ * media): those cards show their title instead
+ */
+function isIconOnly(media: unknown, typeIcon: unknown): boolean {
+  if (isComponent(media)) return true
+  return isValidElement(media) && typeIcon !== undefined && media.type === typeIcon
+}
+
+/** A preview's title or subtitle as something to render: text or an element, not a component */
+function asNode(value: unknown): string | number | React.ReactElement | undefined {
+  if (typeof value === 'string') return value || undefined
+  if (typeof value === 'number' || isValidElement(value)) return value
+  return undefined
+}

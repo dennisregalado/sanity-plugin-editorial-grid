@@ -1,0 +1,430 @@
+import {useSortable} from '@dnd-kit/react/sortable'
+import {AddIcon} from '@sanity/icons/Add'
+import {CopyIcon} from '@sanity/icons/Copy'
+import {DragHandleIcon} from '@sanity/icons/DragHandle'
+import {EditIcon} from '@sanity/icons/Edit'
+import {EllipsisHorizontalIcon} from '@sanity/icons/EllipsisHorizontal'
+import {ErrorOutlineIcon} from '@sanity/icons/ErrorOutline'
+import {InsertAboveIcon} from '@sanity/icons/InsertAbove'
+import {InsertBelowIcon} from '@sanity/icons/InsertBelow'
+import {ThLargeIcon} from '@sanity/icons/ThLarge'
+import {TrashIcon} from '@sanity/icons/Trash'
+import {WarningOutlineIcon} from '@sanity/icons/WarningOutline'
+import {Box, Button, Card, Flex, Text, useClickOutsideEvent} from '@sanity/ui'
+import {Menu, MenuButton, MenuDivider, MenuGroup, MenuItem} from '@sanity/ui/menu'
+import {Popover} from '@sanity/ui/popover'
+import {Tooltip} from '@sanity/ui/tooltip'
+import {memo, useCallback, useId, useMemo, useState} from 'react'
+import type {ArrayOfObjectsItemMember, RenderPreviewCallback, SchemaType} from 'sanity'
+import {useTranslation} from 'sanity/i18n'
+
+import {type CardFrame, CardFrameContext, CardPreview} from './card-preview'
+import {type GridConfig, isAllowedSize} from './config'
+import {customGridLocaleNamespace} from './i18n'
+import type {GridSpan} from './layout'
+import type {AddableType} from './schema-types'
+import {SpanPicker} from './span-picker'
+import {collectValidation} from './validation'
+
+export interface GridCardProps {
+  id: string
+  index: number
+  member: ArrayOfObjectsItemMember | undefined
+  config: GridConfig
+  /** The stored size (or the default) */
+  span: GridSpan
+  /** The size it lays out at in this breakpoint (clamped to the columns) */
+  shown: GridSpan
+  /** The stored value isn't a size of this grid (e.g. an old `"Large"`) */
+  unknownSize?: string
+  /** Width and height of the card on screen */
+  width: number
+  height: number
+  canHover: boolean
+  readOnly: boolean
+  sortable: boolean
+  canResize: boolean
+  addableTypes: AddableType[]
+  canAdd: boolean
+  canRemove: boolean
+  renderPreview: RenderPreviewCallback
+  onOpen: (id: string) => void
+  onResize: (id: string, span: GridSpan) => void
+  onRemove: (id: string) => void
+  onDuplicate: (id: string) => void
+  onInsert: (id: string, where: 'before' | 'after', typeName?: string) => void
+}
+
+// The Studio's lifted array item (sanity/src/core/form/inputs/arrays/layouts/RowLayout.tsx)
+/** Below this width a card's size button shows its icon only */
+const COMPACT_WIDTH = 168
+
+const LIFTED_SHADOW = [
+  '0 0 0 0',
+  '0 8px 17px 2px var(--card-shadow-umbra-color)',
+  '0 3px 14px 2px var(--card-shadow-penumbra-color)',
+  '0 5px 5px -3px var(--card-shadow-ambient-color)',
+].join(', ')
+
+function GridCardComponent(props: GridCardProps) {
+  const {
+    id,
+    index,
+    member,
+    config,
+    span,
+    shown,
+    unknownSize,
+    width,
+    height,
+    canHover,
+    readOnly,
+    sortable,
+    canResize,
+    addableTypes,
+    canAdd,
+    canRemove,
+    renderPreview,
+    onOpen,
+    onResize,
+    onRemove,
+    onDuplicate,
+    onInsert,
+  } = props
+  const {t} = useTranslation(customGridLocaleNamespace)
+  const [hovering, setHovering] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [sizeOpen, setSizeOpen] = useState(false)
+  const [sizeButton, setSizeButton] = useState<HTMLButtonElement | null>(null)
+  const [sizePopover, setSizePopover] = useState<HTMLDivElement | null>(null)
+  useClickOutsideEvent(sizeOpen ? () => setSizeOpen(false) : undefined, () => [
+    sizeButton,
+    sizePopover,
+  ])
+  const menuId = useId()
+  const itemReadOnly = readOnly || member?.item.readOnly === true
+
+  const {ref, handleRef, isDragging} = useSortable({
+    id,
+    index,
+    disabled: itemReadOnly || !sortable,
+    data: {kind: 'card'},
+  })
+
+  const schemaType = member?.item.schemaType
+  const previewType = useMemo<SchemaType | undefined>(
+    () =>
+      schemaType && {
+        ...schemaType,
+        components: {...schemaType.components, preview: CardPreview},
+      },
+    [schemaType],
+  )
+
+  const validation = useMemo(() => (member ? collectValidation(member.item) : []), [member])
+  const errors = validation.filter((marker) => marker.level === 'error')
+  const warnings = validation.filter((marker) => marker.level === 'warning')
+  const shownMarkers = errors.length ? errors : warnings
+
+  const active = hovering || focused || sizeOpen || !canHover
+  const compact = width < COMPACT_WIDTH
+  const frame = useMemo<CardFrame>(
+    () => ({width, height, showTitle: active && !isDragging, icon: schemaType?.icon}),
+    [active, height, isDragging, schemaType?.icon, width],
+  )
+
+  const handleResize = useCallback(
+    (next: GridSpan) => {
+      onResize(id, next)
+      setSizeOpen(false)
+      sizeButton?.focus()
+    },
+    [id, onResize, sizeButton],
+  )
+
+  const clamped = shown.columns !== span.columns
+  const sizeLabel = t('size.label', {columns: span.columns, rows: span.rows})
+  const sizeTooltip = !canResize
+    ? t('size.no-field', {field: config.spanField})
+    : unknownSize
+      ? t('size.unknown', {value: unknownSize})
+      : clamped
+        ? t('size.clamped', {columns: shown.columns})
+        : compact
+          ? `${t('size')}: ${sizeLabel}`
+          : t('size')
+
+  return (
+    <div
+      ref={ref}
+      data-grid-card={id}
+      style={{
+        gridColumn: `span ${shown.columns}`,
+        gridRow: `span ${shown.rows}`,
+        minWidth: 0,
+        minHeight: 0,
+        position: 'relative',
+        pointerEvents: 'auto',
+      }}
+      onMouseEnter={() => setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
+      onFocus={(event) => setFocused(event.target.matches(':focus-visible'))}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
+      }}
+    >
+      <Card
+        radius={2}
+        tone={errors.length ? 'critical' : warnings.length || unknownSize ? 'caution' : 'default'}
+        style={{
+          height: '100%',
+          position: 'relative',
+          overflow: 'hidden',
+          boxShadow: isDragging ? LIFTED_SHADOW : undefined,
+        }}
+      >
+        <Card
+          as="button"
+          type="button"
+          radius={2}
+          tone="inherit"
+          disabled={!member}
+          aria-label={t('edit')}
+          onClick={() => member && onOpen(id)}
+          style={{
+            display: 'block',
+            width: '100%',
+            height: '100%',
+            padding: 0,
+            textAlign: 'start',
+            background: 'transparent',
+          }}
+        >
+          <CardFrameContext.Provider value={frame}>
+            {member && previewType ? (
+              renderPreview({
+                schemaType: previewType,
+                value: member.item.value,
+                layout: 'media',
+              })
+            ) : (
+              <Flex align="center" justify="center" padding={3} style={{height: '100%'}}>
+                <Text size={1} muted align="center">
+                  {t('invalid-item')}
+                </Text>
+              </Flex>
+            )}
+          </CardFrameContext.Provider>
+        </Card>
+
+        {/* The card's border, drawn over its media */}
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            borderRadius: 'inherit',
+            boxShadow: 'inset 0 0 0 1px var(--card-border-color)',
+            pointerEvents: 'none',
+          }}
+        />
+
+        {/* Validation stays visible, like the Studio's array items */}
+        {shownMarkers.length > 0 && (
+          <Box style={{position: 'absolute', right: 8, bottom: 8}}>
+            <Tooltip
+              portal
+              placement="top"
+              content={
+                <Box padding={1}>
+                  <Text size={1}>
+                    {errors.length
+                      ? t('validation.errors', {count: errors.length})
+                      : t('validation.warnings', {count: warnings.length})}
+                    {': '}
+                    {shownMarkers[0]?.message}
+                  </Text>
+                </Box>
+              }
+            >
+              <Card radius={2} shadow={1} padding={2} tone={errors.length ? 'critical' : 'caution'}>
+                <Text size={1}>
+                  {errors.length ? <ErrorOutlineIcon /> : <WarningOutlineIcon />}
+                </Text>
+              </Card>
+            </Tooltip>
+          </Box>
+        )}
+
+        {/* The card's actions, floating over its top edge like the image input's */}
+        <Flex
+          justify="space-between"
+          align="flex-start"
+          gap={1}
+          padding={2}
+          style={{
+            position: 'absolute',
+            inset: '0 0 auto 0',
+            pointerEvents: 'none',
+            opacity: active && !isDragging ? 1 : 0,
+            transition: 'opacity 100ms',
+          }}
+        >
+          {sortable && !itemReadOnly ? (
+            <Card radius={2} shadow={1} style={{pointerEvents: 'auto'}}>
+              <Tooltip
+                portal
+                placement="top"
+                content={
+                  <Text size={1} muted>
+                    {t('drag-to-reorder')}
+                  </Text>
+                }
+              >
+                <Button
+                  ref={handleRef}
+                  aria-label={t('drag-to-reorder')}
+                  icon={DragHandleIcon}
+                  mode="bleed"
+                  padding={2}
+                  style={{cursor: isDragging ? 'grabbing' : 'grab'}}
+                />
+              </Tooltip>
+            </Card>
+          ) : (
+            <span />
+          )}
+
+          <Card radius={2} shadow={1} style={{pointerEvents: 'auto'}}>
+            <Flex gap={1} padding={1}>
+              <Tooltip
+                portal
+                placement="top"
+                disabled={sizeOpen}
+                content={
+                  <Text size={1} muted>
+                    {sizeTooltip}
+                  </Text>
+                }
+              >
+                <Box>
+                  <Button
+                    ref={setSizeButton}
+                    icon={ThLargeIcon}
+                    mode="bleed"
+                    padding={2}
+                    fontSize={1}
+                    // Narrow cards show the size in the tooltip, to leave room for the card
+                    text={compact ? undefined : sizeLabel}
+                    aria-label={sizeLabel}
+                    tone={unknownSize ? 'caution' : 'default'}
+                    selected={sizeOpen}
+                    disabled={itemReadOnly || !canResize}
+                    aria-haspopup="dialog"
+                    aria-expanded={sizeOpen}
+                    onClick={() => setSizeOpen((open) => !open)}
+                  />
+                </Box>
+              </Tooltip>
+              <MenuButton
+                id={menuId}
+                button={
+                  <Button
+                    aria-label={t('actions')}
+                    icon={EllipsisHorizontalIcon}
+                    mode="bleed"
+                    padding={2}
+                  />
+                }
+                menu={
+                  <Menu>
+                    <MenuItem
+                      icon={EditIcon}
+                      text={t('edit')}
+                      disabled={!member}
+                      onClick={() => onOpen(id)}
+                    />
+                    {canAdd && !readOnly && (
+                      <>
+                        <MenuItem
+                          icon={CopyIcon}
+                          text={t('duplicate')}
+                          onClick={() => onDuplicate(id)}
+                        />
+                        <MenuDivider />
+                        {(['before', 'after'] as const).map((where) => {
+                          const icon = where === 'before' ? InsertAboveIcon : InsertBelowIcon
+                          return addableTypes.length > 1 ? (
+                            <MenuGroup
+                              key={where}
+                              icon={icon}
+                              text={t(`add-item-${where}`)}
+                              popover={{placement: 'right-start', portal: true}}
+                            >
+                              {addableTypes.map((type) => (
+                                <MenuItem
+                                  key={type.name}
+                                  icon={type.icon ?? AddIcon}
+                                  text={type.title ?? type.name}
+                                  onClick={() => onInsert(id, where, type.name)}
+                                />
+                              ))}
+                            </MenuGroup>
+                          ) : (
+                            <MenuItem
+                              key={where}
+                              icon={icon}
+                              text={t(`add-item-${where}`)}
+                              onClick={() => onInsert(id, where)}
+                            />
+                          )
+                        })}
+                      </>
+                    )}
+                    {canRemove && !itemReadOnly && (
+                      <>
+                        <MenuDivider />
+                        <MenuItem
+                          icon={TrashIcon}
+                          text={t('remove')}
+                          tone="critical"
+                          onClick={() => onRemove(id)}
+                        />
+                      </>
+                    )}
+                  </Menu>
+                }
+                popover={{portal: true, placement: 'bottom-end'}}
+              />
+            </Flex>
+          </Card>
+        </Flex>
+      </Card>
+
+      <Popover
+        ref={setSizePopover}
+        open={sizeOpen}
+        referenceElement={sizeButton}
+        portal
+        placement="bottom-end"
+        fallbackPlacements={['top-end', 'bottom-start', 'top-start']}
+        content={
+          <SpanPicker
+            config={config}
+            value={isAllowedSize(config, span) && !unknownSize ? span : undefined}
+            onPick={handleResize}
+            autoFocus
+          />
+        }
+        onKeyDown={(event: React.KeyboardEvent) => {
+          if (event.key === 'Escape') {
+            setSizeOpen(false)
+            sizeButton?.focus()
+          }
+        }}
+      />
+    </div>
+  )
+}
+
+export const GridCard = memo(GridCardComponent)
