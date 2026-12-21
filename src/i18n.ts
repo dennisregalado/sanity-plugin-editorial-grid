@@ -32,12 +32,17 @@ export const editorialGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
     'breakpoint.columns_other': '{{count}} columns',
     'breakpoint.from': 'from {{minWidth}}px',
     /** Tooltip and label for the drag handle */
-    'drag-to-reorder': 'Drag to move',
+    'drag-to-reorder': 'Drag to re-order',
     /** Card menu actions */
     'duplicate': 'Duplicate',
     'edit': 'Edit',
+    'open-in-new-tab': 'Open in new tab',
     /** The label of a card that opens the document it references beside the form */
     'reference.open': 'Open the referenced document',
+    /** An empty reference card's prompt, under the type it can point to */
+    'reference.choose': 'Choose…',
+    /** The label of an empty reference card, which opens the Studio's reference search */
+    'reference.choose-label': 'Choose a document: {{type}}',
     'actions': 'Actions',
     'remove': 'Remove',
     /** Size picker */
@@ -46,8 +51,6 @@ export const editorialGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
     'size.describe': '{{columns}} columns wide, {{rows}} rows tall',
     'size.not-allowed': 'Not available in this grid',
     'size.unknown': 'Size “{{value}}” isn’t one of this grid’s sizes',
-    'size.no-field':
-      'Cards of this type can’t be resized: add a “{{field}}” field (type gridSpan) to them',
     'size.clamped': 'Shown {{columns}} wide: this breakpoint has {{columns}} columns',
     /** The grid's empty cells */
     'hole_one': '{{count}} empty cell',

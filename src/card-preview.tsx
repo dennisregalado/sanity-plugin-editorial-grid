@@ -17,10 +17,10 @@ export interface CardFrame {
   /** Room (px) to leave at the end of the title, for the validation marker */
   titleEndInset?: number
   /**
-   * The referenced document's status, shown where the icon would be (before the title, so a long
-   * title never cuts it off)
+   * Wraps the title in the referenced document's status, shown where the icon would be (before the
+   * title, so a long title never cuts it off). Hovering either shows the document's versions.
    */
-  status?: React.ReactNode
+  status?: (title: React.ReactNode) => React.ReactNode
 }
 
 export const CardFrameContext = createContext<CardFrame>({width: 0, height: 0, showTitle: false})
@@ -61,6 +61,7 @@ export function CardPreview(props: PreviewProps): React.JSX.Element {
 
   const titleText = asNode(title) ?? t('untitled')
   const subtitleText = asNode(subtitle)
+  const withStatus = (node: React.ReactNode) => (frame.status ? frame.status(node) : node)
 
   if (!hasMedia) {
     const icon = renderIcon(isComponent(media) ? media : (media ?? frame.icon))
@@ -73,12 +74,13 @@ export function CardPreview(props: PreviewProps): React.JSX.Element {
             </Text>
           ) : null}
           <Flex align="center" justify="center" gap={2} style={{minWidth: 0}}>
-            {frame.status}
-            <Box style={{minWidth: 0}}>
-              <Text size={1} weight="medium" textOverflow="ellipsis">
-                {titleText}
-              </Text>
-            </Box>
+            {withStatus(
+              <Box style={{minWidth: 0}}>
+                <Text size={1} weight="medium" textOverflow="ellipsis">
+                  {titleText}
+                </Text>
+              </Box>,
+            )}
           </Flex>
           {subtitleText ? (
             <Text size={1} muted textOverflow="ellipsis">
@@ -91,6 +93,13 @@ export function CardPreview(props: PreviewProps): React.JSX.Element {
   }
 
   const titleIcon = frame.showIcon ? renderIcon(frame.icon) : undefined
+  const titleBox = (
+    <Box flex={1} style={{minWidth: 0}}>
+      <Text size={1} weight="medium" textOverflow="ellipsis">
+        {titleText}
+      </Text>
+    </Box>
+  )
   const endInset = MEDIA_INSET + (frame.titleEndInset ?? 0)
 
   return (
@@ -122,17 +131,18 @@ export function CardPreview(props: PreviewProps): React.JSX.Element {
       >
         <Card radius={2} shadow={1} paddingX={2} paddingY={2}>
           <Flex align="center" gap={2}>
-            {frame.status ??
-              (titleIcon ? (
-                <Text size={1} muted style={{flex: 'none'}}>
-                  {titleIcon}
-                </Text>
-              ) : null)}
-            <Box flex={1} style={{minWidth: 0}}>
-              <Text size={1} weight="medium" textOverflow="ellipsis">
-                {titleText}
-              </Text>
-            </Box>
+            {frame.status ? (
+              frame.status(titleBox)
+            ) : (
+              <>
+                {titleIcon ? (
+                  <Text size={1} muted style={{flex: 'none'}}>
+                    {titleIcon}
+                  </Text>
+                ) : null}
+                {titleBox}
+              </>
+            )}
           </Flex>
         </Card>
       </Box>

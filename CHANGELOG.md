@@ -1,5 +1,16 @@
 # sanity-plugin-editorial-grid
 
+## 0.3.1
+
+### Patch Changes
+
+- f054fb6: Empty references can be filled in again. A reference item with no document (a new one from "Add item", or one saved empty) opens the Studio's own reference picker in a popover on its card: the same search, "Create" button, types and filters as the Studio's arrays. It opens straight away for a new reference, and on click, Enter or Edit for an empty card, which now reads like the Studio's empty reference (the type it points to, and "Choose…"). Picking a document sets the reference and the card becomes a reference card; closing the picker keeps the empty card with its validation. Read-only fields show no picker, and objects in mixed arrays still open their dialog.
+- Cards whose type has no span field (bare references, for example) no longer show a disabled size button: they always fill one cell, so the toolbar shows only the actions menu.
+- Hovering a reference card's title shows the document's versions, not only hovering its status dots.
+- Card menus follow the Studio's array items: Remove first, then Duplicate (with the Studio's own icon) and Add item before/after, then, after a divider, Edit for objects or the Studio's "Open in new tab" for reference items. A reference item has no Edit, since clicking its card already opens the document beside the form.
+- The drag handle's tooltip reads "Drag to re-order", like the Studio's.
+- The open reference's blue frame is 2px, down from 4px; error and warning frames stay 4px.
+
 ## 0.3.0
 
 ### Minor Changes

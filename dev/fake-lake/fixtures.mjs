@@ -184,4 +184,29 @@ export const fixtures = [
       },
     ],
   },
+  {
+    _id: 'refs-landing',
+    _type: 'referenceCollection',
+    title: 'Landing picks',
+    products: [
+      {_key: 'r1', ...ref('product-01')},
+      {_key: 'r2', ...ref('product-02')},
+      {_key: 'empty', _type: 'reference'},
+    ],
+    mixed: [
+      {_key: 'm1', ...ref('product-03')},
+      {_key: 'ad', _type: 'adCard', title: 'Gift guide', cta: 'Shop gifts', palette: 'berry'},
+      {_key: 'empty', _type: 'reference'},
+    ],
+  },
+  {
+    _id: 'refs-locked',
+    _type: 'referenceCollection',
+    title: 'Locked picks',
+    locked: true,
+    products: [
+      {_key: 'r1', ...ref('product-01')},
+      {_key: 'empty', _type: 'reference'},
+    ],
+  },
 ]

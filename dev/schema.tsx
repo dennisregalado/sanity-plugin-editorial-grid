@@ -297,6 +297,43 @@ const storefrontCollection = defineType({
   ],
 })
 
+// —— Bare references: the item is the reference, edited in place (vacation.inc's collection grid) ——
+
+const referenceCollection = defineType({
+  name: 'referenceCollection',
+  title: 'Reference collection',
+  type: 'document',
+  icon: TagIcon,
+  fields: [
+    defineField({name: 'title', type: 'string'}),
+    defineField({name: 'locked', title: 'Locked', type: 'boolean'}),
+    defineField({
+      name: 'products',
+      title: 'Products (references)',
+      type: 'array',
+      readOnly: ({document}) => document?.locked === true,
+      of: [defineArrayMember({type: 'reference', to: [{type: 'product'}]})],
+      // Collapses on mobile (2 columns): the empty card starts out of sight
+      options: {collapseItemsAfter: 2, editorialGrid: {sizes: ['1x1']}},
+    }),
+    defineField({
+      name: 'mixed',
+      title: 'Products and ads',
+      type: 'array',
+      of: [
+        // Two document types, like vacation's products and placeholders
+        defineArrayMember({
+          type: 'reference',
+          title: 'Product or project',
+          to: [{type: 'product'}, {type: 'project'}],
+        }),
+        defineArrayMember({type: 'adCard'}),
+      ],
+      options: {editorialGrid: {sizes: ['1x1', '2x1']}},
+    }),
+  ],
+})
+
 export const schemaTypes = [
   project,
   projectCard,
@@ -308,4 +345,5 @@ export const schemaTypes = [
   shopCollection,
   advertisement,
   storefrontCollection,
+  referenceCollection,
 ]

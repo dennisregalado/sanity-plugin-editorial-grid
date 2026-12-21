@@ -22,7 +22,8 @@ const docUrl = (type, id) => `${studioUrl}/structure/${type};${id}`
 async function stored(id) {
   for (const candidate of [`drafts.${id}`, id]) {
     const res = await fetch(`${LAKE}/__fake/doc/${candidate}`)
-    if (res.ok) return res.json()
+    const doc = res.ok ? await res.json() : null
+    if (doc) return doc
   }
   throw new Error(`No document ${id}`)
 }
@@ -56,7 +57,7 @@ async function openActions(page, field, key) {
 
 async function drag(page, from, to, {offset = {x: 0.5, y: 0.5}} = {}) {
   await from.hover()
-  const handle = from.getByRole('button', {name: 'Drag to move'})
+  const handle = from.getByRole('button', {name: 'Drag to re-order'})
   const box = await handle.boundingBox()
   const goal = await to.boundingBox()
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
@@ -89,6 +90,40 @@ const STOREFRONT = {
   url: docUrl('storefrontCollection', 'storefront-skin'),
   id: 'storefront-skin',
   field: 'items',
+}
+
+const REFS = {
+  url: docUrl('referenceCollection', 'refs-landing'),
+  id: 'refs-landing',
+  field: 'products',
+}
+const MIXED = {...REFS, field: 'mixed'}
+const REFS_LOCKED = {
+  url: docUrl('referenceCollection', 'refs-locked'),
+  id: 'refs-locked',
+  field: 'products',
+}
+
+const picker = (page) => page.getByTestId('grid-reference-picker')
+const focusedTestId = (page) => page.evaluate(() => document.activeElement?.dataset.testid)
+const focusedLabel = (page) =>
+  page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
+
+/** Searches in the open reference picker and picks the result titled `title` */
+async function pickDocument(page, query, title) {
+  assert.equal(await focusedTestId(page), 'autocomplete', 'the search has focus')
+  await page.keyboard.type(query)
+  await page.getByRole('option', {name: new RegExp(title)}).click()
+}
+
+/** The `set` patches the Studio sent, by path */
+async function setPaths() {
+  const log = await (await fetch(`${LAKE}/__fake/transactions`)).json()
+  return log.flatMap((entry) =>
+    (entry.actions ?? entry.mutations ?? []).flatMap((action) =>
+      Object.keys(action.patch?.set ?? {}),
+    ),
+  )
 }
 
 const tests = {
@@ -182,7 +217,7 @@ const tests = {
     async run({page, field}) {
       const target = card(field, 'dune')
       await target.hover()
-      await target.getByRole('button', {name: 'Drag to move'}).focus()
+      await target.getByRole('button', {name: 'Drag to re-order'}).focus()
       await page.keyboard.press('Space')
       await page.waitForTimeout(200)
       await page.keyboard.press('ArrowLeft')
@@ -233,7 +268,7 @@ const tests = {
     ...WORK,
     async run({field}) {
       await assertNoDragAttributes(field.locator('[data-grid-card]'))
-      const handle = card(field, 'ember').getByRole('button', {name: 'Drag to move'})
+      const handle = card(field, 'ember').getByRole('button', {name: 'Drag to re-order'})
       assert.equal(await handle.getAttribute('aria-roledescription'), 'draggable')
     },
   },
@@ -249,7 +284,7 @@ const tests = {
       await assertNoDragAttributes(field.locator('[data-grid-card]'))
       const target = card(field, 'ember')
       await target.hover()
-      assert.equal(await target.getByRole('button', {name: 'Drag to move'}).count(), 0)
+      assert.equal(await target.getByRole('button', {name: 'Drag to re-order'}).count(), 0)
       assert.equal(await target.getByRole('button', {name: '2 × 1'}).isDisabled(), true)
       await target.getByRole('button', {name: 'Actions'}).click()
       await page.waitForTimeout(200)
@@ -282,6 +317,13 @@ const tests = {
       const target = card(field, 'harbor')
       await target.hover()
       await target.locator('[data-reference-status]').waitFor({state: 'attached'})
+      // Hovering the title, not only its status dots, shows the document's versions
+      await target.locator('[data-reference-status] + *').hover()
+      await page
+        .locator('[data-ui="Tooltip"]')
+        .getByText(/Published|Draft/)
+        .first()
+        .waitFor()
       await target.getByRole('button', {name: 'Open the referenced document'}).click()
       await page.waitForURL(/;p-harbor/)
       // Framed like the Studio's own open reference
@@ -290,6 +332,173 @@ const tests = {
           document
             .querySelector('[data-grid-card="harbor"] [data-reference-state]')
             ?.getAttribute('data-reference-state') !== 'none',
+      )
+    },
+  },
+  'reference-menu': {
+    ...REFS,
+    async run({page, field}) {
+      // Like the Studio's reference items: no Edit, and "Open in new tab" links to the document
+      await openActions(page, field, 'r1')
+      assert.equal(await page.getByRole('menuitem', {name: 'Edit'}).count(), 0)
+      await page.getByRole('menuitem', {name: 'Duplicate'}).waitFor()
+      const link = page.getByRole('menuitem', {name: 'Open in new tab'})
+      assert.equal(await link.getAttribute('target'), '_blank')
+      assert.match((await link.getAttribute('href')) ?? '', /product-01/)
+      await page.keyboard.press('Escape')
+      // An empty reference keeps Edit (it opens the picker) and has nothing to open yet
+      await openActions(page, field, 'empty')
+      await page.getByRole('menuitem', {name: 'Edit'}).waitFor()
+      assert.equal(await page.getByRole('menuitem', {name: 'Open in new tab'}).count(), 0)
+    },
+  },
+  'reference-add': {
+    ...REFS,
+    async run({page, field}) {
+      await field.getByRole('button', {name: 'Add item'}).click()
+      // The new card's search opens straight away, like the Studio's own reference arrays
+      await picker(page).waitFor()
+      await page.waitForTimeout(300)
+      await pickDocument(page, 'Sun', 'Sun Fluid')
+      const doc = await until(REFS.id, (d) => {
+        assert.equal(d.products.length, 4)
+        assert.equal(d.products.at(-1)._ref, 'product-13')
+      })
+      const added = card(field, doc.products.at(-1)._key)
+      await picker(page).waitFor({state: 'detached'})
+      // Now a reference card: its status, and it opens the document beside the form
+      await added.locator('[data-reference-status]').waitFor({state: 'attached'})
+      await added.getByRole('button', {name: 'Open the referenced document'}).waitFor()
+    },
+  },
+  'reference-pick': {
+    ...REFS,
+    async run({page, field}) {
+      const empty = card(field, 'empty')
+      const button = empty.getByRole('button', {name: 'Choose a document: Product'})
+      await empty.getByText('Choose…').waitFor()
+      // Keyboard: Enter opens the search, Escape closes it and gives focus back to the card
+      await button.focus()
+      await page.keyboard.press('Enter')
+      await picker(page).waitFor()
+      await page.waitForTimeout(300)
+      assert.equal(await focusedTestId(page), 'autocomplete')
+      await page.keyboard.press('Escape')
+      await picker(page).waitFor({state: 'detached'})
+      assert.equal(await focusedLabel(page), 'Choose a document: Product')
+      // A click elsewhere closes it too, and the empty card stays
+      await button.click()
+      await picker(page).waitFor()
+      await page.locator('[data-testid="field-title"] input').click()
+      await picker(page).waitFor({state: 'detached'})
+      await page.waitForTimeout(1500)
+      const kept = await stored(REFS.id)
+      assert.deepEqual(
+        kept.products.find((item) => item._key === 'empty'),
+        {_key: 'empty', _type: 'reference'},
+        'closing the picker keeps the empty item',
+      )
+      // Edit in the menu opens it too; picking sets the reference with a targeted patch
+      await openActions(page, field, 'empty')
+      await page.getByRole('menuitem', {name: 'Edit'}).click()
+      await picker(page).waitFor()
+      await page.waitForTimeout(300)
+      await pickDocument(page, 'Water', 'Water Gel')
+      await until(REFS.id, (d) =>
+        assert.match(d.products.find((item) => item._key === 'empty')._ref ?? '', /^product-/),
+      )
+      assert.ok((await setPaths()).includes('products[_key=="empty"]._ref'))
+      await empty.locator('[data-reference-status]').waitFor({state: 'attached'})
+    },
+  },
+  'reference-collapsed': {
+    ...REFS,
+    async run({page, field}) {
+      await field.getByRole('tab', {name: 'Mobile'}).click()
+      const toggle = field.getByTestId('grid-items-toggle').getByRole('button')
+      assert.equal(await toggle.innerText(), 'Show all 3 items')
+      assert.equal(await card(field, 'empty').getAttribute('inert'), '', 'out of sight')
+      // A new reference lands out of sight: the grid opens for its search, and stays open
+      await field.getByRole('button', {name: 'Add item'}).click()
+      await picker(page).waitFor()
+      await page.waitForTimeout(300)
+      await pickDocument(page, 'Sun', 'Sun Fluid')
+      const doc = await until(REFS.id, (d) => assert.equal(d.products.at(-1)?._ref, 'product-13'))
+      await picker(page).waitFor({state: 'detached'})
+      assert.equal(await card(field, doc.products.at(-1)._key).getAttribute('inert'), null)
+      assert.equal(await toggle.innerText(), 'Show fewer items')
+      assert.equal(await focusedLabel(page), 'Open the referenced document')
+    },
+  },
+  'reference-create': {
+    ...MIXED,
+    async run({page, field}) {
+      // The Studio's own "Create…": a new document, opened beside the form
+      await card(field, 'empty')
+        .getByRole('button', {name: /^Choose a document/})
+        .click()
+      await picker(page).getByRole('button', {name: 'Create…'}).click()
+      await page.getByRole('menuitem', {name: 'Product'}).click()
+      await page.waitForURL(/template%3Dproduct/)
+      const doc = await until(MIXED.id, (d) =>
+        assert.ok(d.mixed.find((item) => item._key === 'empty')?._ref),
+      )
+      assert.equal(
+        doc.mixed.find((item) => item._key === 'empty')._strengthenOnPublish.type,
+        'product',
+      )
+    },
+  },
+  'reference-read-only': {
+    ...REFS_LOCKED,
+    async run({page, field}) {
+      const empty = card(field, 'empty')
+      assert.equal(await empty.getByText('Choose…').count(), 0)
+      await empty.locator('button').first().click()
+      await page.waitForTimeout(500)
+      assert.equal(await picker(page).count(), 0, 'no picker on a read-only field')
+    },
+  },
+  'reference-mixed': {
+    ...MIXED,
+    async run({page, field}) {
+      // Only cards with a span field have a size button
+      await card(field, 'ad')
+        .getByRole('button', {name: /^\d+ × \d+$/})
+        .waitFor()
+      for (const key of ['m1', 'empty']) {
+        assert.equal(
+          await card(field, key)
+            .getByRole('button', {name: /^\d+ × \d+$/})
+            .count(),
+          0,
+        )
+      }
+      // Objects still open in their dialog
+      await card(field, 'ad').getByRole('button', {name: 'Edit'}).click()
+      await page.getByRole('dialog').getByText('Button label').first().waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByRole('dialog').waitFor({state: 'detached'})
+      // References open their search on the card
+      await card(field, 'empty')
+        .getByRole('button', {name: /^Choose a document/})
+        .click()
+      await picker(page).waitFor()
+      await page.keyboard.press('Escape')
+      await picker(page).waitFor({state: 'detached'})
+      // A new reference opens its search; a new object opens its dialog
+      await field.getByRole('button', {name: 'Add item'}).click()
+      await page.getByRole('menuitem', {name: 'Product or project'}).click()
+      await picker(page).waitFor()
+      await page.keyboard.press('Escape')
+      await picker(page).waitFor({state: 'detached'})
+      await field.getByRole('button', {name: 'Add item'}).click()
+      await page.getByRole('menuitem', {name: 'Advertisement'}).click()
+      await page.getByRole('dialog').getByText('Button label').first().waitFor()
+      const doc = await until(REFS.id, (d) => assert.equal(d.mixed.length, 5))
+      assert.deepEqual(
+        doc.mixed.slice(3).map((item) => item._type),
+        ['reference', 'adCard'],
       )
     },
   },
