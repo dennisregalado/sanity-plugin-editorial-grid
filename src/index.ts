@@ -60,10 +60,16 @@ export interface GridItemFieldsOptions {
   positionField?: string
   /** The group(s) both fields go in */
   group?: string | string[]
+  /**
+   * Show the size field in the item's dialog too. Default `false`: the size is set on the card in
+   * the grid.
+   */
+  showSize?: boolean
 }
 
 /**
- * The fields a grid card needs: its size, and with slots its position. Spread them into an item
+ * The fields a grid card needs: its size, and with slots its position. Both are hidden in the
+ * item's dialog: they're set in the grid. Spread them into an item
  * type's `fields`.
  *
  * ```ts
@@ -78,6 +84,7 @@ export function gridItemFields(options: GridItemFieldsOptions = {}): FieldDefini
       name: options.spanField ?? 'span',
       title: 'Size',
       type: 'gridSpan',
+      hidden: !options.showSize,
       group: options.group,
     }),
   ]

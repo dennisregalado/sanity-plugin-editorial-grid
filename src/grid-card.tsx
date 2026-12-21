@@ -287,6 +287,7 @@ function GridCardComponent(props: GridCardProps) {
                   icon={DragHandleIcon}
                   mode="bleed"
                   padding={2}
+                  fontSize={1}
                   style={{cursor: isDragging ? 'grabbing' : 'grab'}}
                 />
               </Tooltip>
@@ -296,7 +297,8 @@ function GridCardComponent(props: GridCardProps) {
           )}
 
           <Card radius={2} shadow={1} style={{pointerEvents: 'auto'}}>
-            <Flex gap={1} padding={1}>
+            {/* Flush, like the drag handle: every toolbar button is the same height */}
+            <Flex>
               <Tooltip
                 portal
                 placement="top"
@@ -334,6 +336,7 @@ function GridCardComponent(props: GridCardProps) {
                     icon={EllipsisHorizontalIcon}
                     mode="bleed"
                     padding={2}
+                    fontSize={1}
                   />
                 }
                 menu={

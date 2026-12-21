@@ -106,11 +106,12 @@ export const workPage = defineType({
 
 `customGrid: true` uses the defaults: 2 columns, and 4 from 800px, with square cards.
 
-The size field is a `gridSpan` (a string the plugin registers). In an item's dialog it shows the
-same picker as the card. You can add it by hand instead of with `gridItemFields()`:
+The size field is a `gridSpan` (a string the plugin registers). `gridItemFields()` hides it in the
+item's dialog, since the size is set on the card; pass `{showSize: true}` to show it there too, with
+the same picker. You can also add it by hand:
 
 ```ts
-defineField({name: 'span', title: 'Size', type: 'gridSpan'})
+defineField({name: 'span', title: 'Size', type: 'gridSpan', hidden: true})
 ```
 
 Cards are previewed with the item type's own `preview`, in the Studio's media layout: give cards
