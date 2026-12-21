@@ -1,5 +1,11 @@
 # sanity-plugin-editorial-grid
 
+## 0.2.2
+
+### Patch Changes
+
+- 9710378: A slot's tooltip now shows only when you hover its lock icon, not anywhere on the slot.
+
 ## 0.2.1
 
 ### Patch Changes

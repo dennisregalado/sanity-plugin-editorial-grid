@@ -198,75 +198,70 @@ function SlotTileComponent({
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
     >
-      <Tooltip
-        portal
-        placement="top"
-        content={
-          <Stack gap={2} padding={1} style={{maxWidth: 240}}>
-            <Text size={1} weight="medium">
-              {label}
+      <Card radius={2} style={{height: '100%', overflow: 'hidden', position: 'relative'}}>
+        {document && previewType ? (
+          <Box style={{height: '100%', pointerEvents: 'none'}}>
+            <CardFrameContext.Provider value={frame}>
+              {renderPreview({schemaType: previewType, value: document, layout: 'media'})}
+            </CardFrameContext.Provider>
+          </Box>
+        ) : (
+          <Flex align="center" justify="center" direction="column" gap={3} style={{height: '100%'}}>
+            <Text size={2} muted>
+              <PackageIcon />
             </Text>
             <Text size={1} muted>
-              {t('slot.description')}
+              {label}
             </Text>
-          </Stack>
-        }
-      >
-        <Card radius={2} style={{height: '100%', overflow: 'hidden', position: 'relative'}}>
-          {document && previewType ? (
-            <Box style={{height: '100%', pointerEvents: 'none'}}>
-              <CardFrameContext.Provider value={frame}>
-                {renderPreview({schemaType: previewType, value: document, layout: 'media'})}
-              </CardFrameContext.Provider>
-            </Box>
-          ) : (
-            <Flex
-              align="center"
-              justify="center"
-              direction="column"
-              gap={3}
-              style={{height: '100%'}}
-            >
-              <Text size={2} muted>
-                <PackageIcon />
-              </Text>
-              <Text size={1} muted>
-                {label}
-              </Text>
-            </Flex>
-          )}
+          </Flex>
+        )}
 
-          {/* The card's border, drawn over its media, as on the cards */}
-          <div
-            aria-hidden
-            style={{
-              position: 'absolute',
-              inset: 0,
-              borderRadius: 'inherit',
-              boxShadow: 'inset 0 0 0 1px var(--card-border-color)',
-              pointerEvents: 'none',
-            }}
-          />
+        {/* The card's border, drawn over its media, as on the cards */}
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            borderRadius: 'inherit',
+            boxShadow: 'inset 0 0 0 1px var(--card-border-color)',
+            pointerEvents: 'none',
+          }}
+        />
 
-          {/* Where a card has its drag handle: this one can't move */}
-          <Box
-            style={{
-              position: 'absolute',
-              top: 8,
-              left: 8,
-              pointerEvents: 'none',
-              opacity: active ? 1 : 0,
-              transition: 'opacity 100ms',
-            }}
+        {/* Where a card has its drag handle: this one can't move */}
+        <Box
+          style={{
+            position: 'absolute',
+            top: 8,
+            left: 8,
+            // Hoverable only while it shows: its tooltip explains the slot
+            pointerEvents: active ? 'auto' : 'none',
+            opacity: active ? 1 : 0,
+            transition: 'opacity 100ms',
+          }}
+        >
+          <Tooltip
+            portal
+            placement="top"
+            content={
+              <Stack gap={2} padding={1} style={{maxWidth: 240}}>
+                <Text size={1} weight="medium">
+                  {label}
+                </Text>
+                <Text size={1} muted>
+                  {t('slot.description')}
+                </Text>
+              </Stack>
+            }
           >
             <Card radius={2} shadow={1} padding={2}>
               <Text size={1} muted>
                 <LockIcon />
               </Text>
             </Card>
-          </Box>
-        </Card>
-      </Tooltip>
+          </Tooltip>
+        </Box>
+      </Card>
     </div>
   )
 }
