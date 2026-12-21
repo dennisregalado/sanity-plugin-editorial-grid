@@ -38,6 +38,9 @@ cards between the products, and other card layouts kept in a single document.
   or an object with a reference field, like `product`) shows the document's published and draft
   status beside its title, with the Studio's version list on hover. Clicking it opens the document
   beside the form and frames the card in blue; its own fields are under Edit in the card menu.
+  An empty reference opens the Studio's reference picker on the card (its search, "Create",
+  types and filters), straight away when it's added, and again on click or Edit until a document
+  is chosen.
 - **Long grids collapse** after their first rows, with a "Show all N items" toggle, following the
   same settings as the Studio's own arrays: the field's `options.collapseItemsAfter` (`false`
   never collapses) or the Studio's `form.arrays.collapseItems` (8 items by default). The cut is

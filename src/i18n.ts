@@ -38,6 +38,10 @@ export const editorialGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
     'edit': 'Edit',
     /** The label of a card that opens the document it references beside the form */
     'reference.open': 'Open the referenced document',
+    /** An empty reference card's prompt, under the type it can point to */
+    'reference.choose': 'Choose…',
+    /** The label of an empty reference card, which opens the Studio's reference search */
+    'reference.choose-label': 'Choose a document: {{type}}',
     'actions': 'Actions',
     'remove': 'Remove',
     /** Size picker */

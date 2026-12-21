@@ -46,6 +46,25 @@ export function findCardReference(type: SchemaType, value: unknown): CardReferen
   return undefined
 }
 
+/**
+ * An item that is itself a reference, with no document chosen yet: what the editor picks it from,
+ * in the words of its card. `undefined` for any other item.
+ */
+export interface EmptyReference {
+  /** The type it can point to (when it's one), else the item type's own title */
+  title: string
+  icon: SchemaType['icon']
+}
+
+export function findEmptyReference(type: SchemaType, value: unknown): EmptyReference | undefined {
+  if (!isReferenceSchemaType(type) || refOf(value)) return undefined
+  const target = type.to.length === 1 ? type.to[0] : undefined
+  return {
+    title: target?.title || type.title || target?.name || type.name,
+    icon: target?.icon ?? type.icon,
+  }
+}
+
 /** What the document pane lets a form do with references: open them beside it, and which is open */
 export interface ReferencePane {
   activePath?: {path: Path; state: 'selected' | 'pressed' | 'none'}
