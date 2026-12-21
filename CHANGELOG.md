@@ -8,6 +8,7 @@
 - Cards whose type has no span field (bare references, for example) no longer show a disabled size button: they always fill one cell, so the toolbar shows only the actions menu.
 - Hovering a reference card's title shows the document's versions, not only hovering its status dots.
 - A reference item's menu matches the Studio's: it ends with "Open in new tab" (a link to the document) instead of an Edit item, since clicking the card already opens the document beside the form. Duplicate uses the Studio's own icon on every card.
+- The open reference's blue frame is 2px, down from 4px; error and warning frames stay 4px.
 
 ## 0.3.0
 

@@ -107,6 +107,8 @@ const MARKER_ROOM = 37
  * around it as a frame, so what's wrong reads at a glance even over full-bleed media
  */
 const TONE_INSET = 4
+/** The open reference's frame, in the Studio's selected color: a thinner line than a problem's */
+const SELECTED_INSET = 2
 
 /** Most collaborators' avatars a card shows */
 const MAX_AVATARS = 3
@@ -260,7 +262,7 @@ function GridCardComponent(props: GridCardProps) {
         ? 'caution'
         : 'default'
   // The open reference is framed in the Studio's selected color, like its own reference items
-  const inset = tone === 'default' && !highlighted ? 0 : TONE_INSET
+  const inset = highlighted ? SELECTED_INSET : tone === 'default' ? 0 : TONE_INSET
   const presence = member?.item.presence ?? []
 
   const active = hovering || focused || sizeOpen || !canHover
