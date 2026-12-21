@@ -1,13 +1,15 @@
 import {DragDropProvider} from '@dnd-kit/react'
 import {isSortable} from '@dnd-kit/react/sortable'
 import {AddIcon} from '@sanity/icons/Add'
+import {ChevronDownIcon} from '@sanity/icons/ChevronDown'
+import {ChevronUpIcon} from '@sanity/icons/ChevronUp'
 import {WarningOutlineIcon} from '@sanity/icons/WarningOutline'
 import {Badge, Box, Button, Card, Flex, Stack, Text} from '@sanity/ui'
 import {Menu, MenuButton, MenuItem} from '@sanity/ui/menu'
 import {useToast} from '@sanity/ui/toast'
 import {Tooltip} from '@sanity/ui/tooltip'
 import {toString as pathToString} from '@sanity/util/paths'
-import {useCallback, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {lazy, Suspense, useCallback, useId, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {
   type ArrayOfObjectsInputProps,
   type ArrayOfObjectsItemMember,
@@ -19,6 +21,7 @@ import {
 import {useTranslation} from 'sanity/i18n'
 
 import {BreakpointSwitch} from './breakpoint-switch'
+import {collapsedRows, useCollapseLimit} from './collapse'
 import {type GridConfig, isAllowedSize, resolveConfig} from './config'
 import {GridCard} from './grid-card'
 import {editorialGridLocaleNamespace} from './i18n'
@@ -33,6 +36,7 @@ import {
   placeItems,
 } from './layout'
 import {duplicateItem, type GridItem, isGridItem, uniqueKey} from './patches'
+import {type ReferencePane, ReferencePaneContext} from './references'
 import {
   type AddableType,
   getAddableTypes,
@@ -53,6 +57,8 @@ import {useCanHover} from './use-can-hover'
 
 const EMPTY: GridItem[] = []
 
+/** From Sanity's private internals, which Sanity asks to load lazily */
+const ReferencePaneReporter = lazy(() => import('./reference-pane'))
 /**
  * While a card is dragged, dnd-kit leaves a hidden copy of it where it would drop: show that as an
  * outlined drop target, the size of the card
@@ -208,6 +214,7 @@ export function EditorialGridInput(props: ArrayOfObjectsInputProps): React.JSX.E
   const breakpoint = config.breakpoints[breakpointIndex]
   const columns = breakpoint.columns
 
+  const [referencePane, setReferencePane] = useState<ReferencePane>({})
   const slotDocuments = useSlotDocuments(config)
   const slotCount = config.slots.enabled ? (slotDocuments?.length ?? config.slots.count) : 0
   const options = useMemo(() => sequenceOptions(config, slotCount), [config, slotCount])
@@ -233,6 +240,23 @@ export function EditorialGridInput(props: ArrayOfObjectsInputProps): React.JSX.E
   const columnWidth = width > 0 ? (width - GAP * (columns - 1)) / columns : 0
   const rowHeight = columnWidth / (breakpoint.aspectRatio ?? 1)
   const [dragging, setDragging] = useState(false)
+
+  // Long grids collapse like the Studio's own arrays, at a row boundary so no card is cut through.
+  // They open while a card is dragged (so it can go anywhere) or a hidden card's dialog is open
+  const collapseLimit = useCollapseLimit(schemaType.options?.collapseItemsAfter)
+  const collapseAt = collapsedRows(layout.items, layout.rows, collapseLimit)
+  const [expanded, setExpanded] = useState(false)
+  const hiddenOpen =
+    collapseAt !== undefined &&
+    sequence.some(
+      (entry, index) =>
+        entry.kind === 'card' &&
+        layout.items[index].row >= collapseAt &&
+        memberByKey.get(entry.id)?.open === true,
+    )
+  const collapsed = collapseAt !== undefined && !expanded && !dragging && !hiddenOpen
+  const isHidden = (index: number) =>
+    collapsed && collapseAt !== undefined && layout.items[index].row >= collapseAt
 
   const patch = useCallback((patches: FormPatch[]) => onChange(patches), [onChange])
 
@@ -356,181 +380,213 @@ export function EditorialGridInput(props: ArrayOfObjectsInputProps): React.JSX.E
 
   return (
     <GridConfigContext.Provider value={config}>
-      <Stack gap={3}>
-        <Flex align="center" justify="space-between" gap={2} wrap="wrap">
-          <BreakpointSwitch
-            id={id}
-            breakpoints={config.breakpoints}
-            selected={breakpointIndex}
-            onSelect={(index) => choose(config.breakpoints[index].minWidth)}
-          />
-          {layout.holes.length > 0 && !dragging && (
-            <Tooltip
-              portal
-              placement="top"
-              content={
-                <Box padding={1} style={{maxWidth: 260}}>
-                  <Text size={1} muted>
-                    {t('hole.description')}
-                  </Text>
-                </Box>
+      <ReferencePaneContext.Provider value={referencePane}>
+        <Suspense fallback={null}>
+          <ReferencePaneReporter onChange={setReferencePane} />
+        </Suspense>
+        <Stack gap={3}>
+          <Flex align="center" justify="space-between" gap={2} wrap="wrap">
+            <BreakpointSwitch
+              id={id}
+              breakpoints={config.breakpoints}
+              selected={breakpointIndex}
+              onSelect={(index) => choose(config.breakpoints[index].minWidth)}
+            />
+            {layout.holes.length > 0 && !dragging && (
+              <Tooltip
+                portal
+                placement="top"
+                content={
+                  <Box padding={1} style={{maxWidth: 260}}>
+                    <Text size={1} muted>
+                      {t('hole.description')}
+                    </Text>
+                  </Box>
+                }
+              >
+                <Badge tone="caution" fontSize={1} padding={2}>
+                  <Flex align="center" gap={2}>
+                    <WarningOutlineIcon />
+                    {t('hole', {count: layout.holes.length})}
+                  </Flex>
+                </Badge>
+              </Tooltip>
+            )}
+          </Flex>
+
+          {/* Items, the "Show all" toggle and "Add item", spaced like the Studio's own arrays */}
+          <Stack gap={2}>
+            <div
+              ref={measureRef}
+              id={`${id}-panel`}
+              role={config.breakpoints.length > 1 ? 'tabpanel' : undefined}
+              aria-labelledby={
+                config.breakpoints.length > 1 ? `${id}-tab-${breakpointIndex}` : undefined
               }
             >
-              <Badge tone="caution" fontSize={1} padding={2}>
-                <Flex align="center" gap={2}>
-                  <WarningOutlineIcon />
-                  {t('hole', {count: layout.holes.length})}
-                </Flex>
-              </Badge>
-            </Tooltip>
-          )}
-        </Flex>
-
-        <div
-          ref={measureRef}
-          id={`${id}-panel`}
-          role={config.breakpoints.length > 1 ? 'tabpanel' : undefined}
-          aria-labelledby={
-            config.breakpoints.length > 1 ? `${id}-tab-${breakpointIndex}` : undefined
-          }
-        >
-          {empty ? (
-            <Card
-              padding={5}
-              radius={2}
-              tone="transparent"
-              style={{border: '1px dashed var(--card-border-color)'}}
-            >
-              <Text align="center" size={1} muted>
-                {t('no-items')}
-              </Text>
-            </Card>
-          ) : ready ? (
-            <DragDropProvider
-              onDragStart={() => setDragging(true)}
-              onDragEnd={(event) => {
-                setDragging(false)
-                if (event.canceled) return
-                const {source} = event.operation
-                if (!source || !isSortable(source)) return
-                if (source.initialIndex !== source.index)
-                  handleMove(String(source.id), source.index)
-              }}
-            >
-              <div style={{position: 'relative'}} data-editorial-grid-canvas="">
-                <style>{DRAG_STYLES}</style>
-                {/* The grid's empty cells, behind the cards */}
-                {!dragging && (
-                  <div
-                    aria-hidden
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      display: 'grid',
-                      gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                      gridAutoRows: `${rowHeight}px`,
-                      gap: GAP,
-                    }}
-                  >
-                    {layout.trailing.map((cell) => (
-                      <EmptyCell key={`t${cell.row}-${cell.column}`} cell={cell} />
-                    ))}
-                    {layout.holes.map((cell) => (
-                      <EmptyCell key={`h${cell.row}-${cell.column}`} cell={cell} hole />
-                    ))}
-                  </div>
-                )}
-
-                <div
-                  style={{
-                    position: 'relative',
-                    display: 'grid',
-                    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                    gridAutoRows: `${rowHeight}px`,
-                    gridAutoFlow: config.dense ? 'row dense' : 'row',
-                    gap: GAP,
-                    pointerEvents: 'none',
+              {empty ? (
+                <Card
+                  padding={5}
+                  radius={2}
+                  tone="transparent"
+                  style={{border: '1px dashed var(--card-border-color)'}}
+                >
+                  <Text align="center" size={1} muted>
+                    {t('no-items')}
+                  </Text>
+                </Card>
+              ) : ready ? (
+                <DragDropProvider
+                  onDragStart={() => setDragging(true)}
+                  onDragEnd={(event) => {
+                    setDragging(false)
+                    if (event.canceled) return
+                    const {source} = event.operation
+                    if (!source || !isSortable(source)) return
+                    if (source.initialIndex !== source.index)
+                      handleMove(String(source.id), source.index)
                   }}
                 >
-                  {sequence.map((entry, index) => {
-                    const size = sizes[index]
-                    const shown = clampSpan(size.span, columns)
-                    const cardWidth = shown.columns * columnWidth + (shown.columns - 1) * GAP
-                    const cardHeight = shown.rows * rowHeight + (shown.rows - 1) * GAP
-                    if (entry.kind === 'slot') {
-                      return (
-                        <SlotTile
-                          key={entry.id}
-                          id={entry.id}
-                          index={index}
-                          slot={entry.index}
-                          title={config.slots.title}
-                          document={slotDocuments?.[entry.index]}
-                          width={cardWidth}
-                          height={cardHeight}
-                          renderPreview={renderPreview}
-                          canHover={canHover}
-                          showTitle={config.showTitles}
-                          showIcon={config.showIcons}
-                        />
-                      )
-                    }
-                    const member = memberByKey.get(entry.id)
-                    return (
-                      <GridCard
-                        key={entry.id}
-                        id={entry.id}
-                        index={index}
-                        member={member}
-                        itemError={member ? undefined : errorByKey.get(entry.id)}
-                        config={config}
-                        span={size.span}
-                        shown={shown}
-                        unknownSize={size.unknown}
-                        width={cardWidth}
-                        height={cardHeight}
-                        canHover={canHover}
-                        readOnly={readOnly}
-                        sortable={sortable}
-                        canResize={hasField(member?.item.schemaType, config.spanField)}
-                        addableTypes={addableTypes}
-                        canAdd={canAdd}
-                        canRemove={canRemove}
-                        renderPreview={renderPreview}
-                        onOpen={openItem}
-                        onResize={handleResize}
-                        onRemove={handleRemove}
-                        onDuplicate={handleDuplicate}
-                        onInsert={handleInsert}
-                      />
-                    )
-                  })}
-                </div>
-              </div>
-            </DragDropProvider>
-          ) : (
-            <div style={{height: 200}} />
-          )}
-        </div>
+                  <div
+                    data-editorial-grid-canvas=""
+                    style={{
+                      position: 'relative',
+                      ...(collapsed && collapseAt !== undefined
+                        ? {
+                            height: collapseAt * rowHeight + (collapseAt - 1) * GAP,
+                            overflow: 'clip',
+                            // Room for the cards' focus rings at the edges
+                            overflowClipMargin: 4,
+                          }
+                        : {}),
+                    }}
+                  >
+                    <style>{DRAG_STYLES}</style>
+                    {/* The grid's empty cells, behind the cards */}
+                    {!dragging && (
+                      <div
+                        aria-hidden
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          display: 'grid',
+                          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                          gridAutoRows: `${rowHeight}px`,
+                          gap: GAP,
+                        }}
+                      >
+                        {layout.trailing.map((cell) => (
+                          <EmptyCell key={`t${cell.row}-${cell.column}`} cell={cell} />
+                        ))}
+                        {layout.holes.map((cell) => (
+                          <EmptyCell key={`h${cell.row}-${cell.column}`} cell={cell} hole />
+                        ))}
+                      </div>
+                    )}
 
-        {canAdd && <AddButton types={addableTypes} onAdd={(typeName) => addItem(typeName)} />}
-      </Stack>
+                    <div
+                      style={{
+                        position: 'relative',
+                        display: 'grid',
+                        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                        gridAutoRows: `${rowHeight}px`,
+                        gridAutoFlow: config.dense ? 'row dense' : 'row',
+                        gap: GAP,
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      {sequence.map((entry, index) => {
+                        const size = sizes[index]
+                        const shown = clampSpan(size.span, columns)
+                        const cardWidth = shown.columns * columnWidth + (shown.columns - 1) * GAP
+                        const cardHeight = shown.rows * rowHeight + (shown.rows - 1) * GAP
+                        if (entry.kind === 'slot') {
+                          return (
+                            <SlotTile
+                              key={entry.id}
+                              hidden={isHidden(index)}
+                              id={entry.id}
+                              index={index}
+                              slot={entry.index}
+                              title={config.slots.title}
+                              document={slotDocuments?.[entry.index]}
+                              loading={slotDocuments === undefined}
+                              width={cardWidth}
+                              height={cardHeight}
+                              renderPreview={renderPreview}
+                              canHover={canHover}
+                              showTitle={config.showTitles}
+                              showIcon={config.showIcons}
+                            />
+                          )
+                        }
+                        const member = memberByKey.get(entry.id)
+                        return (
+                          <GridCard
+                            key={entry.id}
+                            hidden={isHidden(index)}
+                            id={entry.id}
+                            index={index}
+                            member={member}
+                            itemError={member ? undefined : errorByKey.get(entry.id)}
+                            config={config}
+                            span={size.span}
+                            shown={shown}
+                            unknownSize={size.unknown}
+                            width={cardWidth}
+                            height={cardHeight}
+                            canHover={canHover}
+                            readOnly={readOnly}
+                            sortable={sortable}
+                            canResize={hasField(member?.item.schemaType, config.spanField)}
+                            addableTypes={addableTypes}
+                            canAdd={canAdd}
+                            canRemove={canRemove}
+                            renderPreview={renderPreview}
+                            onOpen={openItem}
+                            onResize={handleResize}
+                            onRemove={handleRemove}
+                            onDuplicate={handleDuplicate}
+                            onInsert={handleInsert}
+                          />
+                        )
+                      })}
+                    </div>
+                  </div>
+                </DragDropProvider>
+              ) : (
+                <div style={{height: 200}} />
+              )}
+            </div>
 
-      {/* The Studio's own array input, out of sight: it hosts the items' edit dialogs */}
-      <Box
-        aria-hidden
-        style={{
-          position: 'absolute',
-          width: 1,
-          height: 1,
-          overflow: 'hidden',
-          clipPath: 'inset(50%)',
-          whiteSpace: 'nowrap',
-          pointerEvents: 'none',
-        }}
-      >
-        {props.renderDefault(props)}
-      </Box>
+            {collapseAt !== undefined && !dragging && (
+              <ItemsToggle
+                expanded={!collapsed}
+                count={sequence.length}
+                onToggle={() => setExpanded((current) => !current)}
+              />
+            )}
+
+            {canAdd && <AddButton types={addableTypes} onAdd={(typeName) => addItem(typeName)} />}
+          </Stack>
+        </Stack>
+
+        {/* The Studio's own array input, out of sight: it hosts the items' edit dialogs */}
+        <Box
+          aria-hidden
+          style={{
+            position: 'absolute',
+            width: 1,
+            height: 1,
+            overflow: 'hidden',
+            clipPath: 'inset(50%)',
+            whiteSpace: 'nowrap',
+            pointerEvents: 'none',
+          }}
+        >
+          {props.renderDefault(props)}
+        </Box>
+      </ReferencePaneContext.Provider>
     </GridConfigContext.Provider>
   )
 }
@@ -547,6 +603,40 @@ function EmptyCell({cell, hole = false}: {cell: {column: number; row: number}; h
         opacity: hole ? 1 : 0.6,
       }}
     />
+  )
+}
+
+/** The Studio's own "Show all N items" toggle under a collapsed array, with its own words */
+function ItemsToggle({
+  expanded,
+  count,
+  onToggle,
+}: {
+  expanded: boolean
+  count: number
+  onToggle: () => void
+}) {
+  const {t} = useTranslation()
+  const rule = <Box flex={1} style={{height: 1, background: 'var(--card-border-color)'}} />
+  return (
+    <Flex align="center" gap={2} data-testid="grid-items-toggle">
+      {rule}
+      <Button
+        mode="bleed"
+        // The size of the Studio's own toggle
+        fontSize={1}
+        padding={2}
+        aria-expanded={expanded}
+        iconRight={expanded ? ChevronUpIcon : ChevronDownIcon}
+        text={
+          expanded
+            ? t('inputs.array.action.show-fewer-items')
+            : t('inputs.array.action.show-all-items', {count})
+        }
+        onClick={onToggle}
+      />
+      {rule}
+    </Flex>
   )
 }
 

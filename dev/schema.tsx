@@ -6,6 +6,8 @@ import {PackageIcon} from '@sanity/icons/Package'
 import {TagIcon} from '@sanity/icons/Tag'
 import {defineArrayMember, defineField, defineType} from 'sanity'
 
+/** The fake lake, which also stands in for Shopify (see `dev/start.mjs`) */
+const FAKE_LAKE_PORT = Number(process.env.SANITY_STUDIO_FAKE_LAKE_PORT || 3334)
 import {gridItemFields} from '../src'
 
 /**
@@ -279,7 +281,7 @@ const storefrontCollection = defineType({
             params: (document) => ({collection: document?._id.replace(/^drafts\./, '')}),
             load: async ({params}) => {
               const response = await fetch(
-                `https://localhost:3334/__fake/shopify/collection?id=${String(params.collection)}`,
+                `https://localhost:${FAKE_LAKE_PORT}/__fake/shopify/collection?id=${String(params.collection)}`,
               )
               const collection: {products: {nodes: {id: string}[]}} = await response.json()
               // Products are in the dataset as `product-07` (Sanity Connect uses
