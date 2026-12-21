@@ -16,15 +16,17 @@ cards between the products, and other card layouts kept in a single document.
 - **The site's breakpoints.** Pass the breakpoints the site uses (columns, aspect ratio, gap from
   each width up) and switch between them above the grid. The Studio starts at the widest
   breakpoint that fits the pane and remembers the one you pick. A card wider than a breakpoint's
-  columns is clamped to them there, as on the site.
+  columns is clamped to them there, as on the site. Breakpoints only change how the grid is drawn:
+  each card stores one size. For content that differs per breakpoint, use one array per layout,
+  each with its one breakpoint (a grid with one breakpoint shows no switch).
 - **Resize on the card.** Each card's toolbar shows its size; click it for a picker like a table
   picker, limited to the sizes you allow. Arrow keys and Enter work too.
 - **Drag to reorder**, with the grid reflowing as you drag (pointer and keyboard).
 - **Empty cells are flagged.** Holes that CSS grid's auto-placement leaves behind (a 2×2 card
   after a lone 1×1 in a 4-column row) show in the grid and in a count above it, per breakpoint.
 - **Slots for items from elsewhere.** Products from Shopify, for example: the grid shows them
-  (from a GROQ query) as fixed slots, and the array holds only the cards placed between them,
-  each with its position.
+  as fixed cards, in the shop's order (from a fetch or a GROQ query), and the array holds only the
+  cards placed between them, each with its position.
 - Items are edited in the Studio's own dialogs, with the schema's previews, initial values and
   validation. Several item types get a type menu on "Add item", and the card menu has Edit,
   Duplicate, Add item before / after and Remove.
@@ -166,12 +168,14 @@ validation.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/slots.dark.png">
-  <img alt="A product grid in Sanity Studio: products shown dimmed in dashed slots, with a 2×2 and a 2×1 editorial card placed between them" src="docs/slots.light.png" width="600">
+  <img alt="A product grid in Sanity Studio: products in the shop's order, drawn like cards, with a 2×2 and a 2×1 editorial card placed between them" src="docs/slots.light.png" width="600">
 </picture>
 
 For grids whose main items don't live in the document (products from Shopify, posts from a
-query), the array holds only the cards placed between them. Turn on `slots`, and add the
-`position` field to the card types:
+query), the array holds only the cards placed between them. The grid shows the other items as
+slots, drawn like cards with their own previews, so editors see exactly what sits between their
+cards. Turn on `slots`, tell it where the items come from, and add the `position` field to the
+card types:
 
 ```ts
 export const advertisement = defineType({
@@ -201,9 +205,16 @@ export const collection = defineType({
           sizes: ['1x1', '2x1', '2x2'],
           slots: {
             title: 'Product',
-            // What visitors will see in the slots, in order
-            query: `*[_type == "product" && references($collection)] | order(title asc) [0...24]`,
-            params: (document) => ({collection: document?._id.replace(/^drafts\./, '')}),
+            params: (document) => ({handle: document?.store?.slug?.current}),
+            // The products in the order the shop sorts them, which isn't stored in the dataset
+            load: async ({params}) => {
+              const response = await fetch(`/api/collections/${params.handle}`)
+              const collection = await response.json()
+              // Sanity Connect's ids for the products: their types are looked up
+              return collection.products.nodes.map(
+                (product) => `shopifyProduct-${product.id.split('/').pop()}`,
+              )
+            },
           },
         },
       },
@@ -212,14 +223,19 @@ export const collection = defineType({
 })
 ```
 
-| `slots` field | Type                   | Description                                                                   |
-| ------------- | ---------------------- | ----------------------------------------------------------------------------- |
-| `query`       | `string`               | GROQ for the documents shown in the slots, in order (documents or ids).       |
-| `params`      | `(document) => object` | Parameters for `query`, from the document being edited.                       |
-| `count`       | `number`               | How many slots to show without a `query` (numbered placeholders). Default 12. |
-| `title`       | `string`               | A slot's name, e.g. `Product`. Default `Item`.                                |
+| `slots` field | Type                                      | Description                                                                                               |
+| ------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `load`        | `({params, document, client}) => Promise` | Fetches the slots' documents, in order, from anywhere (a storefront API). Returns documents or ids.       |
+| `query`       | `string`                                  | Or GROQ for them, when the order lives in the dataset: `*[_type == "post"] \| order(date desc) [0...12]`. |
+| `params`      | `(document) => object`                    | Parameters for `load` or `query`, from the document being edited. The slots reload when they change.      |
+| `count`       | `number`                                  | How many slots to show without `load` or `query` (numbered placeholders). Default 12.                     |
+| `title`       | `string`                                  | A slot's name, e.g. `Product`. Default `Item`.                                                            |
 
-Slots can't be moved or edited; cards are dragged between them. A card's `position` is its
+Ids without a `_type` (`load` often has only ids) are looked up in the dataset, so each slot gets
+its document type's own preview.
+
+Slots can't be moved or edited: hovering one shows a lock where a card has its drag handle.
+Cards are dragged between them. A card's `position` is its
 0-based index in the merged grid: a card at position 2 is the third thing a visitor sees. Moving,
 adding and removing cards keep the positions of the cards after them in step, and the array stays
 in grid order.

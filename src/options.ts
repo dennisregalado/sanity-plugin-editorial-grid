@@ -1,4 +1,4 @@
-import type {SanityDocument} from 'sanity'
+import type {SanityClient, SanityDocument} from 'sanity'
 
 import type {GridBreakpoint} from './layout'
 
@@ -19,8 +19,42 @@ export interface CustomGridSlots {
    * (e.g. the collection's products). It returns documents (`{_id, _type}`) or ids.
    */
   query?: string
-  /** Parameters for `query`, from the document being edited */
+  /**
+   * Parameters for `query` or `load`, from the document being edited. The slots reload when these
+   * change.
+   */
   params?: (document: SanityDocument | undefined) => Record<string, unknown>
+  /**
+   * Loads the documents to preview in the slots, in order, from anywhere: for example a
+   * collection's products in the order Shopify sorts them. Returns documents (`{_id, _type}`) or
+   * ids; ids are looked up in the dataset for their type. Used in place of `query`, and called
+   * again when `params` change.
+   */
+  load?: (context: CustomGridSlotsLoadContext) => Promise<ReadonlyArray<string | SlotDocumentRef>>
+}
+
+/**
+ * A document for a slot, as `slots.load` returns it.
+ *
+ * @public
+ */
+export interface SlotDocumentRef {
+  _id: string
+  _type?: string
+}
+
+/**
+ * What `slots.load` is called with.
+ *
+ * @public
+ */
+export interface CustomGridSlotsLoadContext {
+  /** The result of `slots.params` (empty without it) */
+  params: Record<string, unknown>
+  /** The document being edited, when the slots loaded */
+  document: SanityDocument | undefined
+  /** A client for the Studio's project and dataset */
+  client: SanityClient
 }
 
 /**

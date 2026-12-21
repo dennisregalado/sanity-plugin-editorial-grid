@@ -350,6 +350,14 @@ const server = createSecureServer({...getCertificate(), allowHTTP1: true}, async
 
   try {
     if (path === '/__fake/transactions') return json(res, 200, transactions)
+    // A stand-in for a storefront API: a collection's products in the shop's own order, as
+    // Shopify sorts a collection (not stored in the dataset)
+    if (path === '/__fake/shopify/collection') {
+      const order = [7, 2, 11, 4, 14, 1, 9, 5, 12, 3, 8, 13, 6, 10]
+      return json(res, 200, {
+        products: {nodes: order.map((n) => ({id: `gid://shopify/Product/${n}`}))},
+      })
+    }
     if (path === '/__fake/reset') {
       loadFixtures()
       return json(res, 200, {ok: true})

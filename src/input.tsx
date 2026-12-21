@@ -379,8 +379,10 @@ export function CustomGridInput(props: ArrayOfObjectsInputProps): React.JSX.Elem
         <div
           ref={measureRef}
           id={`${id}-panel`}
-          role="tabpanel"
-          aria-labelledby={`${id}-tab-${breakpointIndex}`}
+          role={config.breakpoints.length > 1 ? 'tabpanel' : undefined}
+          aria-labelledby={
+            config.breakpoints.length > 1 ? `${id}-tab-${breakpointIndex}` : undefined
+          }
         >
           {empty ? (
             <Card
@@ -457,6 +459,7 @@ export function CustomGridInput(props: ArrayOfObjectsInputProps): React.JSX.Elem
                           width={cardWidth}
                           height={cardHeight}
                           renderPreview={renderPreview}
+                          canHover={canHover}
                         />
                       )
                     }

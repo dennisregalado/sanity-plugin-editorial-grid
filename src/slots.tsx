@@ -1,10 +1,12 @@
 import {useSortable} from '@dnd-kit/react/sortable'
+import {LockIcon} from '@sanity/icons/Lock'
 import {PackageIcon} from '@sanity/icons/Package'
 import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {Tooltip} from '@sanity/ui/tooltip'
-import {memo, useContext, useEffect, useMemo, useState} from 'react'
+import {memo, useEffect, useMemo, useRef, useState} from 'react'
 import {
   type RenderPreviewCallback,
+  type SanityClient,
   type SanityDocument,
   type SchemaType,
   useClient,
@@ -13,7 +15,7 @@ import {
 } from 'sanity'
 import {useTranslation} from 'sanity/i18n'
 
-import {CardFrameContext} from './card-preview'
+import {CardFrameContext, CardPreview} from './card-preview'
 import type {GridConfig} from './config'
 import {customGridLocaleNamespace} from './i18n'
 
@@ -33,6 +35,11 @@ function isDocument(value: unknown): value is SanityDocument {
   return isRecord(value) && typeof value._id === 'string' && typeof value._type === 'string'
 }
 
+function toSlotDocumentRef(value: unknown): {_id: string; _type?: string} | undefined {
+  if (!isRecord(value) || typeof value._id !== 'string') return undefined
+  return typeof value._type === 'string' ? {_id: value._id, _type: value._type} : {_id: value._id}
+}
+
 function toSlotDocument(value: unknown): SlotDocument | undefined {
   if (!isRecord(value)) return undefined
   const {_id, _type} = value
@@ -40,50 +47,75 @@ function toSlotDocument(value: unknown): SlotDocument | undefined {
 }
 
 /**
- * The documents the slots preview, from `slots.query` (refetched when the document's query
- * parameters change). Without a query, `null`: the slots are numbered placeholders.
+ * The documents the slots preview, from `slots.load` or `slots.query` (reloaded when the
+ * document's parameters change). Without either, `null`: the slots are numbered placeholders.
  */
 export function useSlotDocuments(config: GridConfig): SlotDocument[] | null {
-  const {query, params, enabled} = config.slots
+  const {query, params, load, enabled} = config.slots
   const client = useClient({apiVersion: API_VERSION})
   const value: unknown = useFormValue([])
   const document = isDocument(value) ? value : undefined
   const resolvedParams = useMemo(() => params?.(document) ?? {}, [document, params])
   const paramsKey = JSON.stringify(resolvedParams)
+  // The document as of the last parameter change: `load` gets it without reloading on every edit
+  const documentRef = useRef(document)
+  useEffect(() => {
+    documentRef.current = document
+  }, [document])
   const [documents, setDocuments] = useState<SlotDocument[] | null>(null)
+  const active = enabled && Boolean(load || query)
 
   useEffect(() => {
-    if (!enabled || !query) return undefined
+    if (!active) return undefined
     let cancelled = false
     const parsed: unknown = JSON.parse(paramsKey)
-    const queryParams = isRecord(parsed) ? parsed : {}
-    async function load(slotQuery: string) {
+    const slotParams = isRecord(parsed) ? parsed : {}
+
+    async function run() {
       try {
-        const result = await client.fetch<unknown>(slotQuery, queryParams, {
-          perspective: 'previewDrafts',
-        })
-        if (cancelled) return
+        const result: unknown = load
+          ? await load({params: slotParams, document: documentRef.current, client})
+          : await client.fetch<unknown>(query ?? '', slotParams, {perspective: 'previewDrafts'})
         const list: unknown[] = Array.isArray(result) ? result : []
-        setDocuments(
-          list
-            .map((entry) =>
-              typeof entry === 'string' ? {_id: entry, _type: ''} : toSlotDocument(entry),
-            )
-            .filter((entry): entry is SlotDocument => Boolean(entry)),
-        )
+        const resolved = await withTypes(client, list)
+        if (!cancelled) setDocuments(resolved)
       } catch (error) {
         if (cancelled) return
-        console.warn('[sanity-plugin-custom-grid] The slots query failed:', error)
+        console.warn('[sanity-plugin-custom-grid] Loading the slots failed:', error)
         setDocuments([])
       }
     }
-    void load(query)
+    void run()
     return () => {
       cancelled = true
     }
-  }, [client, enabled, paramsKey, query])
+  }, [active, client, load, paramsKey, query])
 
-  return enabled && query ? documents : null
+  return active ? documents : null
+}
+
+/** The entries as slot documents, in order; ids without a type are looked up in the dataset */
+async function withTypes(client: SanityClient, list: unknown[]): Promise<SlotDocument[]> {
+  const entries = list
+    .map((entry) => (typeof entry === 'string' ? {_id: entry} : toSlotDocumentRef(entry)))
+    .filter((entry): entry is {_id: string; _type?: string} => Boolean(entry))
+  const missing = entries.filter((entry) => !entry._type).map((entry) => entry._id)
+  const types = new Map<string, string>()
+  if (missing.length) {
+    const found = await client.fetch<unknown>(
+      '*[_id in $ids]{_id, _type}',
+      {ids: missing},
+      {perspective: 'previewDrafts'},
+    )
+    for (const item of Array.isArray(found) ? found : []) {
+      const doc = toSlotDocument(item)
+      if (doc) types.set(doc._id, doc._type)
+    }
+  }
+  return entries.map((entry) => ({
+    _id: entry._id,
+    _type: entry._type || types.get(entry._id) || '',
+  }))
 }
 
 interface SlotTileProps {
@@ -96,11 +128,18 @@ interface SlotTileProps {
   width: number
   height: number
   renderPreview: RenderPreviewCallback
+  /** Without hover (touch screens), the lock and title always show */
+  canHover: boolean
 }
 
 /**
  * A placeholder for an item that comes from elsewhere (a product): cards can be dropped between
  * slots, but slots don't move.
+ */
+/**
+ * An item that comes from elsewhere (a product), drawn like a card: cards can be dropped between
+ * slots, but slots don't move. Hovering shows a lock where a card has its drag handle, and the
+ * title.
  */
 function SlotTileComponent({
   id,
@@ -111,13 +150,21 @@ function SlotTileComponent({
   width,
   height,
   renderPreview,
+  canHover,
 }: SlotTileProps) {
   const {t} = useTranslation(customGridLocaleNamespace)
   const schema = useSchema()
   const {ref} = useSortable({id, index, disabled: {draggable: true, droppable: false}})
+  const [hovering, setHovering] = useState(false)
+  const active = hovering || !canHover
   const schemaType = document?._type ? schema.get(document._type) : undefined
   const label = t('slot.title', {title: title || t('slot.default-title'), number: slot + 1})
-  const frame = useMemo(() => ({width, height, showTitle: false}), [height, width])
+  const frame = useMemo(() => ({width, height, showTitle: active}), [active, height, width])
+  const previewType = useMemo<SchemaType | undefined>(
+    () =>
+      schemaType && {...schemaType, components: {...schemaType.components, preview: CardPreview}},
+    [schemaType],
+  )
 
   return (
     <div
@@ -130,6 +177,8 @@ function SlotTileComponent({
         minHeight: 0,
         pointerEvents: 'auto',
       }}
+      onMouseEnter={() => setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
     >
       <Tooltip
         portal
@@ -145,24 +194,11 @@ function SlotTileComponent({
           </Stack>
         }
       >
-        <Card
-          radius={2}
-          tone="transparent"
-          style={{
-            height: '100%',
-            border: '1px dashed var(--card-border-color)',
-            overflow: 'hidden',
-            position: 'relative',
-          }}
-        >
-          {document && schemaType ? (
-            <Box style={{height: '100%', opacity: 0.7, pointerEvents: 'none'}}>
+        <Card radius={2} style={{height: '100%', overflow: 'hidden', position: 'relative'}}>
+          {document && previewType ? (
+            <Box style={{height: '100%', pointerEvents: 'none'}}>
               <CardFrameContext.Provider value={frame}>
-                <SlotPreview
-                  schemaType={schemaType}
-                  document={document}
-                  renderPreview={renderPreview}
-                />
+                {renderPreview({schemaType: previewType, value: document, layout: 'media'})}
               </CardFrameContext.Provider>
             </Box>
           ) : (
@@ -181,34 +217,40 @@ function SlotTileComponent({
               </Text>
             </Flex>
           )}
+
+          {/* The card's border, drawn over its media, as on the cards */}
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              inset: 0,
+              borderRadius: 'inherit',
+              boxShadow: 'inset 0 0 0 1px var(--card-border-color)',
+              pointerEvents: 'none',
+            }}
+          />
+
+          {/* Where a card has its drag handle: this one can't move */}
+          <Box
+            style={{
+              position: 'absolute',
+              top: 8,
+              left: 8,
+              pointerEvents: 'none',
+              opacity: active ? 1 : 0,
+              transition: 'opacity 100ms',
+            }}
+          >
+            <Card radius={2} shadow={1} padding={2}>
+              <Text size={1} muted>
+                <LockIcon />
+              </Text>
+            </Card>
+          </Box>
         </Card>
       </Tooltip>
     </div>
   )
-}
-
-function SlotPreview({
-  schemaType,
-  document,
-  renderPreview,
-}: {
-  schemaType: SchemaType
-  document: SlotDocument
-  renderPreview: RenderPreviewCallback
-}) {
-  const {width, height} = useContext(CardFrameContext)
-  const mediaDimensions = useMemo(() => {
-    const innerWidth = Math.max(1, width - 16)
-    const innerHeight = Math.max(1, height - 16)
-    return {
-      width: Math.round(innerWidth),
-      height: Math.round(innerHeight),
-      aspect: innerWidth / innerHeight,
-      fit: 'crop' as const,
-    }
-  }, [height, width])
-
-  return renderPreview({schemaType, value: document, layout: 'media', mediaDimensions})
 }
 
 export const SlotTile = memo(SlotTileComponent)

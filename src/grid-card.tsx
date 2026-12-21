@@ -107,7 +107,9 @@ function GridCardComponent(props: GridCardProps) {
   const {ref, handleRef, isDragging} = useSortable({
     id,
     index,
-    disabled: itemReadOnly || !sortable,
+    // A read-only card can't be moved, but other cards can still be dropped around it (when the
+    // array itself can change)
+    disabled: readOnly || !sortable ? true : {draggable: itemReadOnly, droppable: false},
     data: {kind: 'card'},
   })
 

@@ -256,8 +256,20 @@ const storefrontCollection = defineType({
           sizes: ['1x1', '2x1', '2x2'],
           slots: {
             title: 'Product',
-            query: `*[_type == "product"] | order(title asc) [0...$limit] {_id, _type}`,
-            params: () => ({limit: 14}),
+            // Like a Shopify collection: the order lives in the shop, so it's fetched from its
+            // API. The fake lake stands in for it.
+            params: (document) => ({collection: document?._id.replace(/^drafts\./, '')}),
+            load: async ({params}) => {
+              const response = await fetch(
+                `https://localhost:3334/__fake/shopify/collection?id=${String(params.collection)}`,
+              )
+              const collection: {products: {nodes: {id: string}[]}} = await response.json()
+              // Products are in the dataset as `product-07` (Sanity Connect uses
+              // `shopifyProduct-<id>`): ids alone are enough, the plugin looks up their types
+              return collection.products.nodes.map(
+                (node) => `product-${node.id.split('/').pop()!.padStart(2, '0')}`,
+              )
+            },
           },
         },
       },

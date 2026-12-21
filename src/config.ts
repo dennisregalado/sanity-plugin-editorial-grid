@@ -20,7 +20,7 @@ export interface GridConfig {
   spanField: string
   dense: boolean
   slots: Required<Pick<CustomGridSlots, 'count' | 'title'>> &
-    Pick<CustomGridSlots, 'query' | 'params'> & {enabled: boolean}
+    Pick<CustomGridSlots, 'query' | 'params' | 'load'> & {enabled: boolean}
   positionField: string
 }
 
@@ -51,6 +51,7 @@ export function resolveConfig(options: boolean | CustomGridOptions | undefined):
       title: slotOptions.title ?? '',
       query: slotOptions.query,
       params: slotOptions.params,
+      load: slotOptions.load,
     },
     positionField: custom.positionField || 'position',
   }

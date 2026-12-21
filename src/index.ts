@@ -9,7 +9,12 @@ import {GridSpanInput} from './span-input'
 
 export {CustomGridInput, GridSpanInput}
 export {customGridLocaleNamespace}
-export type {CustomGridOptions, CustomGridSlots} from './options'
+export type {
+  CustomGridOptions,
+  CustomGridSlots,
+  CustomGridSlotsLoadContext,
+  SlotDocumentRef,
+} from './options'
 export type {GridBreakpoint, GridSpan} from './layout'
 
 /**
