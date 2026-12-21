@@ -261,6 +261,38 @@ const tests = {
       assert.equal(await field.getByRole('button', {name: 'Add item'}).count(), 0)
     },
   },
+  'collapse': {
+    ...STOREFRONT,
+    async run({page, field}) {
+      const toggle = field.getByTestId('grid-items-toggle').getByRole('button')
+      const total = await field.locator('[data-grid-card], [data-grid-slot]').count()
+      const shown = () =>
+        field.locator('[data-grid-card]:not([inert]), [data-grid-slot]:not([inert])').count()
+      assert.equal(await toggle.innerText(), `Show all ${total} items`)
+      assert.ok((await shown()) < total, 'a long grid shows its first rows')
+      await toggle.click()
+      await page.waitForTimeout(200)
+      assert.equal(await shown(), total)
+      assert.equal(await toggle.innerText(), 'Show fewer items')
+    },
+  },
+  'reference-open': {
+    ...WORK,
+    async run({page, field}) {
+      const target = card(field, 'harbor')
+      await target.hover()
+      await target.locator('[data-reference-status]').waitFor({state: 'attached'})
+      await target.getByRole('button', {name: 'Open the referenced document'}).click()
+      await page.waitForURL(/;p-harbor/)
+      // Framed like the Studio's own open reference
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector('[data-grid-card="harbor"] [data-reference-state]')
+            ?.getAttribute('data-reference-state') !== 'none',
+      )
+    },
+  },
   'card-states': {
     ...STATES,
     async run({page, field}) {

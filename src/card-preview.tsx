@@ -16,6 +16,11 @@ export interface CardFrame {
   showIcon?: boolean
   /** Room (px) to leave at the end of the title, for the validation marker */
   titleEndInset?: number
+  /**
+   * The referenced document's status, shown where the icon would be (before the title, so a long
+   * title never cuts it off)
+   */
+  status?: React.ReactNode
 }
 
 export const CardFrameContext = createContext<CardFrame>({width: 0, height: 0, showTitle: false})
@@ -67,9 +72,14 @@ export function CardPreview(props: PreviewProps): React.JSX.Element {
               {icon}
             </Text>
           ) : null}
-          <Text size={1} weight="medium" textOverflow="ellipsis">
-            {titleText}
-          </Text>
+          <Flex align="center" justify="center" gap={2} style={{minWidth: 0}}>
+            {frame.status}
+            <Box style={{minWidth: 0}}>
+              <Text size={1} weight="medium" textOverflow="ellipsis">
+                {titleText}
+              </Text>
+            </Box>
+          </Flex>
           {subtitleText ? (
             <Text size={1} muted textOverflow="ellipsis">
               {subtitleText}
@@ -112,11 +122,12 @@ export function CardPreview(props: PreviewProps): React.JSX.Element {
       >
         <Card radius={2} shadow={1} paddingX={2} paddingY={2}>
           <Flex align="center" gap={2}>
-            {titleIcon ? (
-              <Text size={1} muted style={{flex: 'none'}}>
-                {titleIcon}
-              </Text>
-            ) : null}
+            {frame.status ??
+              (titleIcon ? (
+                <Text size={1} muted style={{flex: 'none'}}>
+                  {titleIcon}
+                </Text>
+              ) : null)}
             <Box flex={1} style={{minWidth: 0}}>
               <Text size={1} weight="medium" textOverflow="ellipsis">
                 {titleText}

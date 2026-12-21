@@ -1,7 +1,7 @@
 import {useSortable} from '@dnd-kit/react/sortable'
 import {LockIcon} from '@sanity/icons/Lock'
 import {PackageIcon} from '@sanity/icons/Package'
-import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
+import {Box, Card, Flex, Skeleton, Stack, Text} from '@sanity/ui'
 import {Tooltip} from '@sanity/ui/tooltip'
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {
@@ -49,9 +49,10 @@ function toSlotDocument(value: unknown): SlotDocument | undefined {
 
 /**
  * The documents the slots preview, from `slots.load` or `slots.query` (reloaded when the
- * document's parameters change). Without either, `null`: the slots are numbered placeholders.
+ * document's parameters change). `undefined` while they first load. Without either, `null`: the
+ * slots are numbered placeholders.
  */
-export function useSlotDocuments(config: GridConfig): SlotDocument[] | null {
+export function useSlotDocuments(config: GridConfig): SlotDocument[] | null | undefined {
   const {query, params, load, enabled} = config.slots
   const client = useClient({apiVersion: API_VERSION})
   const value: unknown = useFormValue([])
@@ -63,7 +64,7 @@ export function useSlotDocuments(config: GridConfig): SlotDocument[] | null {
   useEffect(() => {
     documentRef.current = document
   }, [document])
-  const [documents, setDocuments] = useState<SlotDocument[] | null>(null)
+  const [documents, setDocuments] = useState<SlotDocument[]>()
   const active = enabled && Boolean(load || query)
 
   useEffect(() => {
@@ -135,6 +136,10 @@ interface SlotTileProps {
   showTitle?: boolean
   /** The title shows the document type's icon */
   showIcon?: boolean
+  /** The slots' documents are still loading */
+  loading?: boolean
+  /** Out of sight in a collapsed grid: not reachable by keyboard or screen readers */
+  hidden?: boolean
 }
 
 /**
@@ -158,6 +163,8 @@ function SlotTileComponent({
   canHover,
   showTitle = false,
   showIcon = false,
+  loading = false,
+  hidden = false,
 }: SlotTileProps) {
   const {t} = useTranslation(editorialGridLocaleNamespace)
   const schema = useSchema()
@@ -188,6 +195,7 @@ function SlotTileComponent({
     <div
       ref={cardRef}
       data-grid-slot=""
+      inert={hidden || undefined}
       style={{
         gridColumn: 'span 1',
         gridRow: 'span 1',
@@ -199,7 +207,12 @@ function SlotTileComponent({
       onMouseLeave={() => setHovering(false)}
     >
       <Card radius={2} style={{height: '100%', overflow: 'hidden', position: 'relative'}}>
-        {document && previewType ? (
+        {loading ? (
+          // Like a card's preview while it loads
+          <Box padding={2} style={{height: '100%'}}>
+            <Skeleton animated radius={1} style={{width: '100%', height: '100%'}} />
+          </Box>
+        ) : document && previewType ? (
           <Box style={{height: '100%', pointerEvents: 'none'}}>
             <CardFrameContext.Provider value={frame}>
               {renderPreview({schemaType: previewType, value: document, layout: 'media'})}

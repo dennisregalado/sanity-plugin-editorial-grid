@@ -36,6 +36,8 @@ export const editorialGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
     /** Card menu actions */
     'duplicate': 'Duplicate',
     'edit': 'Edit',
+    /** The label of a card that opens the document it references beside the form */
+    'reference.open': 'Open the referenced document',
     'actions': 'Actions',
     'remove': 'Remove',
     /** Size picker */

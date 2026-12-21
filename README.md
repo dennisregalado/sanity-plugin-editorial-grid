@@ -34,6 +34,15 @@ cards between the products, and other card layouts kept in a single document.
   size, an item type the list doesn't allow) draws its content inside a red or amber frame, and its
   marker lists every message, like the Studio's own fields. Other editors' avatars show on the
   cards they're editing.
+- **References work like the Studio's own.** A card that stands for a document (a reference item,
+  or an object with a reference field, like `product`) shows the document's published and draft
+  status beside its title, with the Studio's version list on hover. Clicking it opens the document
+  beside the form and frames the card in blue; its own fields are under Edit in the card menu.
+- **Long grids collapse** after their first rows, with a "Show all N items" toggle, following the
+  same settings as the Studio's own arrays: the field's `options.collapseItemsAfter` (`false`
+  never collapses) or the Studio's `form.arrays.collapseItems` (8 items by default). The cut is
+  always between rows, never through a card, and the grid opens while a card is dragged.
+- Product slots show a loading skeleton until their products arrive.
 - The toolbar shows on hover and keyboard focus, and always on touch screens.
 - Edits are targeted patches (`insert` / `unset` / `set` by `_key`), like the Studio's own array
   input, so concurrent edits by other people are kept.

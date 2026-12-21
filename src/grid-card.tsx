@@ -13,7 +13,7 @@ import {Box, Button, Card, Flex, Stack, Text, useClickOutsideEvent} from '@sanit
 import {Menu, MenuButton, MenuDivider, MenuGroup, MenuItem} from '@sanity/ui/menu'
 import {Popover} from '@sanity/ui/popover'
 import {Tooltip} from '@sanity/ui/tooltip'
-import {memo, useCallback, useId, useMemo, useState} from 'react'
+import {lazy, memo, Suspense, useCallback, useContext, useId, useMemo, useState} from 'react'
 import {
   type ArrayOfObjectsItemMember,
   type FormNodePresence,
@@ -28,6 +28,12 @@ import {type CardFrame, CardFrameContext, CardPreview} from './card-preview'
 import {type GridConfig, isAllowedSize} from './config'
 import {editorialGridLocaleNamespace} from './i18n'
 import type {GridSpan} from './layout'
+import {
+  findCardReference,
+  ReferencePaneContext,
+  useReferencedType,
+  useReferenceState,
+} from './references'
 import type {AddableType} from './schema-types'
 import {SpanPicker} from './span-picker'
 import {useWithoutDragAttributes} from './use-drag-attributes'
@@ -35,6 +41,8 @@ import {collectValidation} from './validation'
 import {ValidationStatus, validationLevel} from './validation-status'
 
 export interface GridCardProps {
+  /** Out of sight in a collapsed grid: not reachable by keyboard or screen readers */
+  hidden?: boolean
   id: string
   index: number
   member: ArrayOfObjectsItemMember | undefined
@@ -69,6 +77,9 @@ export interface GridCardProps {
 /** Below this width a card's size button shows its icon only */
 const COMPACT_WIDTH = 168
 
+/** From Sanity's private internals, which Sanity asks to load lazily */
+const ReferenceStatus = lazy(() => import('./reference-status'))
+
 /** Room the title leaves for the validation marker beside it (the marker's width and a gap) */
 const MARKER_ROOM = 37
 
@@ -90,6 +101,7 @@ const LIFTED_SHADOW = [
 
 function GridCardComponent(props: GridCardProps) {
   const {
+    hidden = false,
     id,
     index,
     member,
@@ -154,6 +166,40 @@ function GridCardComponent(props: GridCardProps) {
     [schemaType],
   )
 
+  // A card that stands for a document (a reference, or an object with a reference field) shows its
+  // status, and opens the document beside the form, like the Studio's own reference items
+  const reference = useMemo(
+    () => (member ? findCardReference(member.item.schemaType, member.item.value) : undefined),
+    [member],
+  )
+  const referencePath = useMemo(
+    () => (member && reference ? [...member.item.path, ...reference.path] : undefined),
+    [member, reference],
+  )
+  const referencedType = useReferencedType(reference)
+  const {onEditReference} = useContext(ReferencePaneContext)
+  const referenceState = useReferenceState(referencePath)
+  const openReference =
+    reference && referencePath && referencedType && onEditReference
+      ? () =>
+          onEditReference({
+            id: reference.id,
+            type: referencedType,
+            parentRefPath: referencePath,
+            template: {id: referencedType},
+          })
+      : undefined
+  const highlighted = referenceState !== 'none'
+  const status = useMemo(
+    () =>
+      reference ? (
+        <Suspense fallback={null}>
+          <ReferenceStatus id={reference.id} />
+        </Suspense>
+      ) : undefined,
+    [reference],
+  )
+
   const validation = useMemo(() => (member ? collectValidation(member.item) : []), [member])
   const level = validationLevel(validation)
   // Like the Studio's array items: the most serious problem decides the card's tone
@@ -163,7 +209,8 @@ function GridCardComponent(props: GridCardProps) {
       : level === 'warning' || unknownSize
         ? 'caution'
         : 'default'
-  const inset = tone === 'default' ? 0 : TONE_INSET
+  // The open reference is framed in the Studio's selected color, like its own reference items
+  const inset = tone === 'default' && !highlighted ? 0 : TONE_INSET
   const presence = member?.item.presence ?? []
 
   const active = hovering || focused || sizeOpen || !canHover
@@ -177,8 +224,10 @@ function GridCardComponent(props: GridCardProps) {
       icon: schemaType?.icon,
       showIcon: config.showIcons,
       titleEndInset: hasMarker ? MARKER_ROOM : 0,
+      status,
     }),
     [
+      status,
       active,
       config.showIcons,
       config.showTitles,
@@ -218,6 +267,7 @@ function GridCardComponent(props: GridCardProps) {
     <div
       ref={cardRef}
       data-grid-card={id}
+      inert={hidden || undefined}
       style={{
         gridColumn: `span ${shown.columns}`,
         gridRow: `span ${shown.rows}`,
@@ -237,15 +287,20 @@ function GridCardComponent(props: GridCardProps) {
         radius={2}
         tone={tone}
         data-tone={tone}
+        selected={referenceState === 'selected'}
+        pressed={referenceState === 'pressed'}
+        data-reference-state={reference ? referenceState : undefined}
         style={{
           height: '100%',
           position: 'relative',
           overflow: 'hidden',
           padding: inset,
           // The frame in the tone's icon color, toned down: it reads the same in light and dark
-          background: inset
-            ? `color-mix(in srgb, var(--card-badge-${tone}-icon-color) 32%, var(--card-bg-color))`
-            : undefined,
+          background: highlighted
+            ? 'var(--card-focus-ring-color)'
+            : inset
+              ? `color-mix(in srgb, var(--card-badge-${tone}-icon-color) 32%, var(--card-bg-color))`
+              : undefined,
           boxShadow: isDragging ? LIFTED_SHADOW : undefined,
         }}
       >
@@ -255,8 +310,9 @@ function GridCardComponent(props: GridCardProps) {
           // Inside the tone's frame the content keeps the card's shape, a step rounder than the frame
           radius={inset ? 1 : 2}
           tone="inherit"
-          aria-label={member ? t('edit') : undefined}
-          onClick={member ? () => onOpen(id) : undefined}
+          aria-label={openReference ? t('reference.open') : member ? t('edit') : undefined}
+          aria-pressed={openReference ? highlighted : undefined}
+          onClick={openReference ?? (member ? () => onOpen(id) : undefined)}
           style={{
             display: 'block',
             width: '100%',
@@ -293,9 +349,11 @@ function GridCardComponent(props: GridCardProps) {
             position: 'absolute',
             inset: 0,
             borderRadius: 'inherit',
-            boxShadow: inset
-              ? `inset 0 0 0 1px color-mix(in srgb, var(--card-badge-${tone}-icon-color) 70%, transparent)`
-              : 'inset 0 0 0 1px var(--card-border-color)',
+            boxShadow: highlighted
+              ? 'inset 0 0 0 1px var(--card-focus-ring-color)'
+              : inset
+                ? `inset 0 0 0 1px color-mix(in srgb, var(--card-badge-${tone}-icon-color) 70%, transparent)`
+                : 'inset 0 0 0 1px var(--card-border-color)',
             pointerEvents: 'none',
           }}
         />
