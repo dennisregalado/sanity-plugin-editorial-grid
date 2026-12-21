@@ -1,12 +1,13 @@
 import {useSortable} from '@dnd-kit/react/sortable'
 import {AddIcon} from '@sanity/icons/Add'
-import {CopyIcon} from '@sanity/icons/Copy'
+import {AddDocumentIcon} from '@sanity/icons/AddDocument'
 import {DragHandleIcon} from '@sanity/icons/DragHandle'
 import {EditIcon} from '@sanity/icons/Edit'
 import {EllipsisHorizontalIcon} from '@sanity/icons/EllipsisHorizontal'
 import {ErrorOutlineIcon} from '@sanity/icons/ErrorOutline'
 import {InsertAboveIcon} from '@sanity/icons/InsertAbove'
 import {InsertBelowIcon} from '@sanity/icons/InsertBelow'
+import {LaunchIcon} from '@sanity/icons/Launch'
 import {SearchIcon} from '@sanity/icons/Search'
 import {ThLargeIcon} from '@sanity/icons/ThLarge'
 import {TrashIcon} from '@sanity/icons/Trash'
@@ -34,6 +35,7 @@ import {
   UserAvatar,
 } from 'sanity'
 import {useTranslation} from 'sanity/i18n'
+import {useIntentLink} from 'sanity/router'
 
 import {type CardFrame, CardFrameContext, CardPreview} from './card-preview'
 import {type GridConfig, isAllowedSize} from './config'
@@ -233,15 +235,18 @@ function GridCardComponent(props: GridCardProps) {
   useEffect(() => {
     if (picked) closePicker(true)
   }, [closePicker, picked])
-  // A reference item opens its document from the menu too: it has no dialog of its own
-  const edit = reference?.path.length === 0 && openReference ? openReference : () => onOpen(id)
+  // A reference item has no fields of its own to edit: like the Studio's, its menu opens the
+  // document in a new tab instead (clicking the card opens it beside the form)
+  const referenceItem = reference?.path.length === 0 ? reference : undefined
   const status = useMemo(
     () =>
-      reference ? (
-        <Suspense fallback={null}>
-          <ReferenceStatus id={reference.id} />
-        </Suspense>
-      ) : undefined,
+      reference
+        ? (title: React.ReactNode) => (
+            <Suspense fallback={title}>
+              <ReferenceStatus id={reference.id}>{title}</ReferenceStatus>
+            </Suspense>
+          )
+        : undefined,
     [reference],
   )
 
@@ -298,15 +303,13 @@ function GridCardComponent(props: GridCardProps) {
   const sizeLabel = t('size.label', {columns: span.columns, rows: span.rows})
   const sizeTooltip = itemReadOnly
     ? `${t('size')}: ${sizeLabel} (${t('size.read-only')})`
-    : !canResize
-      ? t('size.no-field', {field: config.spanField})
-      : unknownSize
-        ? t('size.unknown', {value: unknownSize})
-        : clamped
-          ? t('size.clamped', {columns: shown.columns})
-          : compact
-            ? `${t('size')}: ${sizeLabel}`
-            : t('size')
+    : unknownSize
+      ? t('size.unknown', {value: unknownSize})
+      : clamped
+        ? t('size.clamped', {columns: shown.columns})
+        : compact
+          ? `${t('size')}: ${sizeLabel}`
+          : t('size')
 
   return (
     <div
@@ -487,35 +490,38 @@ function GridCardComponent(props: GridCardProps) {
           <Card radius={2} shadow={1} style={{pointerEvents: 'auto'}}>
             {/* Flush, like the drag handle: every toolbar button is the same height */}
             <Flex>
-              <Tooltip
-                portal
-                placement="top"
-                disabled={sizeOpen}
-                content={
-                  <Text size={1} muted>
-                    {sizeTooltip}
-                  </Text>
-                }
-              >
-                <Box>
-                  <Button
-                    ref={setSizeButton}
-                    icon={ThLargeIcon}
-                    mode="bleed"
-                    padding={2}
-                    fontSize={1}
-                    // Narrow cards show the size in the tooltip, to leave room for the card
-                    text={compact ? undefined : sizeLabel}
-                    aria-label={sizeLabel}
-                    tone={unknownSize ? 'caution' : 'default'}
-                    selected={sizeOpen}
-                    disabled={itemReadOnly || !canResize}
-                    aria-haspopup="dialog"
-                    aria-expanded={sizeOpen}
-                    onClick={() => setSizeOpen((open) => !open)}
-                  />
-                </Box>
-              </Tooltip>
+              {/* Types without a span field always fill one cell: no size button at all */}
+              {canResize && (
+                <Tooltip
+                  portal
+                  placement="top"
+                  disabled={sizeOpen}
+                  content={
+                    <Text size={1} muted>
+                      {sizeTooltip}
+                    </Text>
+                  }
+                >
+                  <Box>
+                    <Button
+                      ref={setSizeButton}
+                      icon={ThLargeIcon}
+                      mode="bleed"
+                      padding={2}
+                      fontSize={1}
+                      // Narrow cards show the size in the tooltip, to leave room for the card
+                      text={compact ? undefined : sizeLabel}
+                      aria-label={sizeLabel}
+                      tone={unknownSize ? 'caution' : 'default'}
+                      selected={sizeOpen}
+                      disabled={itemReadOnly}
+                      aria-haspopup="dialog"
+                      aria-expanded={sizeOpen}
+                      onClick={() => setSizeOpen((open) => !open)}
+                    />
+                  </Box>
+                </Tooltip>
+              )}
               <MenuButton
                 id={menuId}
                 button={
@@ -529,11 +535,13 @@ function GridCardComponent(props: GridCardProps) {
                 }
                 menu={
                   <Menu>
-                    {member && <MenuItem icon={EditIcon} text={t('edit')} onClick={edit} />}
+                    {member && !referenceItem && (
+                      <MenuItem icon={EditIcon} text={t('edit')} onClick={() => onOpen(id)} />
+                    )}
                     {member && canAdd && !readOnly && (
                       <>
                         <MenuItem
-                          icon={CopyIcon}
+                          icon={AddDocumentIcon}
                           text={t('duplicate')}
                           onClick={() => onDuplicate(id)}
                         />
@@ -576,6 +584,12 @@ function GridCardComponent(props: GridCardProps) {
                           tone="critical"
                           onClick={() => onRemove(id)}
                         />
+                      </>
+                    )}
+                    {referenceItem && (
+                      <>
+                        <MenuDivider />
+                        <OpenInNewTabItem id={referenceItem.id} type={referencedType} />
                       </>
                     )}
                   </Menu>
@@ -679,4 +693,20 @@ function uniqueUsers(presence: FormNodePresence[]): FormNodePresence['user'][] {
   const seen = new Map<string, FormNodePresence['user']>()
   for (const each of presence) if (!seen.has(each.user.id)) seen.set(each.user.id, each.user)
   return [...seen.values()]
+}
+
+/** The Studio's own "Open in new tab" for a reference item: a link to edit the document */
+function OpenInNewTabItem({id, type}: {id: string; type?: string}): React.JSX.Element {
+  const {t} = useTranslation(editorialGridLocaleNamespace)
+  const {href} = useIntentLink({intent: 'edit', params: type ? {id, type} : {id}})
+  return (
+    <MenuItem
+      as="a"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      icon={LaunchIcon}
+      text={t('open-in-new-tab')}
+    />
+  )
 }

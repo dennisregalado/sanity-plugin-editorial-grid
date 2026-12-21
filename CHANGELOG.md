@@ -5,6 +5,9 @@
 ### Patch Changes
 
 - f054fb6: Empty references can be filled in again. A reference item with no document (a new one from "Add item", or one saved empty) opens the Studio's own reference picker in a popover on its card: the same search, "Create" button, types and filters as the Studio's arrays. It opens straight away for a new reference, and on click, Enter or Edit for an empty card, which now reads like the Studio's empty reference (the type it points to, and "Choose…"). Picking a document sets the reference and the card becomes a reference card; closing the picker keeps the empty card with its validation. Read-only fields show no picker, and objects in mixed arrays still open their dialog.
+- Cards whose type has no span field (bare references, for example) no longer show a disabled size button: they always fill one cell, so the toolbar shows only the actions menu.
+- Hovering a reference card's title shows the document's versions, not only hovering its status dots.
+- A reference item's menu matches the Studio's: it ends with "Open in new tab" (a link to the document) instead of an Edit item, since clicking the card already opens the document beside the form. Duplicate uses the Studio's own icon on every card.
 
 ## 0.3.0
 

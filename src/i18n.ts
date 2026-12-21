@@ -36,6 +36,7 @@ export const editorialGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
     /** Card menu actions */
     'duplicate': 'Duplicate',
     'edit': 'Edit',
+    'open-in-new-tab': 'Open in new tab',
     /** The label of a card that opens the document it references beside the form */
     'reference.open': 'Open the referenced document',
     /** An empty reference card's prompt, under the type it can point to */
@@ -50,8 +51,6 @@ export const editorialGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
     'size.describe': '{{columns}} columns wide, {{rows}} rows tall',
     'size.not-allowed': 'Not available in this grid',
     'size.unknown': 'Size “{{value}}” isn’t one of this grid’s sizes',
-    'size.no-field':
-      'Cards of this type can’t be resized: add a “{{field}}” field (type gridSpan) to them',
     'size.clamped': 'Shown {{columns}} wide: this breakpoint has {{columns}} columns',
     /** The grid's empty cells */
     'hole_one': '{{count}} empty cell',

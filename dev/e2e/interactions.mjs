@@ -317,6 +317,13 @@ const tests = {
       const target = card(field, 'harbor')
       await target.hover()
       await target.locator('[data-reference-status]').waitFor({state: 'attached'})
+      // Hovering the title, not only its status dots, shows the document's versions
+      await target.locator('[data-reference-status] + *').hover()
+      await page
+        .locator('[data-ui="Tooltip"]')
+        .getByText(/Published|Draft/)
+        .first()
+        .waitFor()
       await target.getByRole('button', {name: 'Open the referenced document'}).click()
       await page.waitForURL(/;p-harbor/)
       // Framed like the Studio's own open reference
@@ -326,6 +333,23 @@ const tests = {
             .querySelector('[data-grid-card="harbor"] [data-reference-state]')
             ?.getAttribute('data-reference-state') !== 'none',
       )
+    },
+  },
+  'reference-menu': {
+    ...REFS,
+    async run({page, field}) {
+      // Like the Studio's reference items: no Edit, and "Open in new tab" links to the document
+      await openActions(page, field, 'r1')
+      assert.equal(await page.getByRole('menuitem', {name: 'Edit'}).count(), 0)
+      await page.getByRole('menuitem', {name: 'Duplicate'}).waitFor()
+      const link = page.getByRole('menuitem', {name: 'Open in new tab'})
+      assert.equal(await link.getAttribute('target'), '_blank')
+      assert.match((await link.getAttribute('href')) ?? '', /product-01/)
+      await page.keyboard.press('Escape')
+      // An empty reference keeps Edit (it opens the picker) and has nothing to open yet
+      await openActions(page, field, 'empty')
+      await page.getByRole('menuitem', {name: 'Edit'}).waitFor()
+      assert.equal(await page.getByRole('menuitem', {name: 'Open in new tab'}).count(), 0)
     },
   },
   'reference-add': {
@@ -438,6 +462,18 @@ const tests = {
   'reference-mixed': {
     ...MIXED,
     async run({page, field}) {
+      // Only cards with a span field have a size button
+      await card(field, 'ad')
+        .getByRole('button', {name: /^\d+ × \d+$/})
+        .waitFor()
+      for (const key of ['m1', 'empty']) {
+        assert.equal(
+          await card(field, key)
+            .getByRole('button', {name: /^\d+ × \d+$/})
+            .count(),
+          0,
+        )
+      }
       // Objects still open in their dialog
       await card(field, 'ad').getByRole('button', {name: 'Edit'}).click()
       await page.getByRole('dialog').getByText('Button label').first().waitFor()

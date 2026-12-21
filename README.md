@@ -36,8 +36,9 @@ cards between the products, and other card layouts kept in a single document.
   cards they're editing.
 - **References work like the Studio's own.** A card that stands for a document (a reference item,
   or an object with a reference field, like `product`) shows the document's published and draft
-  status beside its title, with the Studio's version list on hover. Clicking it opens the document
-  beside the form and frames the card in blue; its own fields are under Edit in the card menu.
+  status beside its title, with the Studio's version list when you hover either. Clicking it opens
+  the document beside the form and frames the card in blue. An object's own fields are under Edit
+  in the card menu; a reference item's menu has the Studio's "Open in new tab" instead.
   An empty reference opens the Studio's reference picker on the card (its search, "Create",
   types and filters), straight away when it's added, and again on click or Edit until a document
   is chosen.
