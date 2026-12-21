@@ -130,6 +130,10 @@ interface SlotTileProps {
   renderPreview: RenderPreviewCallback
   /** Without hover (touch screens), the lock and title always show */
   canHover: boolean
+  /** The title shows all the time, not only on hover */
+  showTitle?: boolean
+  /** The title shows the document type's icon */
+  showIcon?: boolean
 }
 
 /**
@@ -151,6 +155,8 @@ function SlotTileComponent({
   height,
   renderPreview,
   canHover,
+  showTitle = false,
+  showIcon = false,
 }: SlotTileProps) {
   const {t} = useTranslation(editorialGridLocaleNamespace)
   const schema = useSchema()
@@ -159,7 +165,10 @@ function SlotTileComponent({
   const active = hovering || !canHover
   const schemaType = document?._type ? schema.get(document._type) : undefined
   const label = t('slot.title', {title: title || t('slot.default-title'), number: slot + 1})
-  const frame = useMemo(() => ({width, height, showTitle: active}), [active, height, width])
+  const frame = useMemo(
+    () => ({width, height, showTitle: showTitle || active, icon: schemaType?.icon, showIcon}),
+    [active, height, schemaType?.icon, showIcon, showTitle, width],
+  )
   const previewType = useMemo<SchemaType | undefined>(
     () =>
       schemaType && {...schemaType, components: {...schemaType.components, preview: CardPreview}},

@@ -22,6 +22,10 @@ export interface GridConfig {
   slots: Required<Pick<EditorialGridSlots, 'count' | 'title'>> &
     Pick<EditorialGridSlots, 'query' | 'params' | 'load'> & {enabled: boolean}
   positionField: string
+  /** Titles show all the time, not only on hover */
+  showTitles: boolean
+  /** Titles show the item type's icon */
+  showIcons: boolean
 }
 
 const DEFAULT_SLOT_COUNT = 12
@@ -54,6 +58,8 @@ export function resolveConfig(options: boolean | EditorialGridOptions | undefine
       load: slotOptions.load,
     },
     positionField: custom.positionField || 'position',
+    showTitles: custom.showTitles === true,
+    showIcons: custom.showIcons === true,
   }
 }
 

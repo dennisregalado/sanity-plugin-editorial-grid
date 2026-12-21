@@ -59,6 +59,9 @@ export interface GridCardProps {
 /** Below this width a card's size button shows its icon only */
 const COMPACT_WIDTH = 168
 
+/** Room the title leaves for the validation marker beside it (the marker's width and a gap) */
+const MARKER_ROOM = 40
+
 const LIFTED_SHADOW = [
   '0 0 0 0',
   '0 8px 17px 2px var(--card-shadow-umbra-color)',
@@ -130,9 +133,26 @@ function GridCardComponent(props: GridCardProps) {
 
   const active = hovering || focused || sizeOpen || !canHover
   const compact = width < COMPACT_WIDTH
+  const hasMarker = shownMarkers.length > 0
   const frame = useMemo<CardFrame>(
-    () => ({width, height, showTitle: active && !isDragging, icon: schemaType?.icon}),
-    [active, height, isDragging, schemaType?.icon, width],
+    () => ({
+      width,
+      height,
+      showTitle: (config.showTitles || active) && !isDragging,
+      icon: schemaType?.icon,
+      showIcon: config.showIcons,
+      titleEndInset: hasMarker ? MARKER_ROOM : 0,
+    }),
+    [
+      active,
+      config.showIcons,
+      config.showTitles,
+      hasMarker,
+      height,
+      isDragging,
+      schemaType?.icon,
+      width,
+    ],
   )
 
   const handleResize = useCallback(
@@ -232,7 +252,7 @@ function GridCardComponent(props: GridCardProps) {
         />
 
         {/* Validation stays visible, like the Studio's array items */}
-        {shownMarkers.length > 0 && (
+        {hasMarker && (
           <Box style={{position: 'absolute', right: 8, bottom: 8}}>
             <Tooltip
               portal
