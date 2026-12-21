@@ -102,8 +102,9 @@ export function CardPreview(props: PreviewProps): React.JSX.Element {
           position: 'absolute',
           left: MEDIA_INSET,
           bottom: MEDIA_INSET,
-          // Long titles end in an ellipsis where the card (or its validation marker) does
-          maxWidth: `calc(100% - ${MEDIA_INSET + endInset}px)`,
+          // Long titles end in an ellipsis where the card (or its validation marker) does. In px
+          // from the card's own width: the preview around this box sizes to its content
+          maxWidth: Math.max(0, frame.width - MEDIA_INSET - endInset),
           opacity: frame.showTitle ? 1 : 0,
           transition: 'opacity 100ms',
           pointerEvents: 'none',

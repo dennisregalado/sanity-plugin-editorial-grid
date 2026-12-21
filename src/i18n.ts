@@ -62,11 +62,19 @@ export const editorialGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
     'untitled': 'Untitled',
     /** A card whose type can't be shown */
     'invalid-item': 'This item can’t be shown in the grid',
+    /** A card whose type isn't one of the array's types (as the Studio's own array input says) */
+    'invalid-type.title': 'Invalid item type: “{{type}}”',
+    'invalid-type.description':
+      'This list doesn’t allow items of this type. Remove it, or add the type to the list’s schema.',
+    /** Shown on a read-only card's size, instead of the size picker */
+    'size.read-only': 'Read-only',
     /** Label for the icon on cards with validation errors or warnings */
     'validation.errors_one': '{{count}} error',
     'validation.errors_other': '{{count}} errors',
     'validation.warnings_one': '{{count}} warning',
     'validation.warnings_other': '{{count}} warnings',
+    'validation.info_one': '{{count}} note',
+    'validation.info_other': '{{count}} notes',
     /** Toast when the schema's initial value for a new card can't be resolved */
     'initial-value-error.title': 'Could not resolve initial value',
   },

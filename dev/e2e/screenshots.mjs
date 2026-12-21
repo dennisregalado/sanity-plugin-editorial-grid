@@ -64,6 +64,37 @@ const scenarios = {
     },
   },
   'baggy-legacy': {url: docUrl('workCollection', 'work-legacy'), field: 'grid'},
+  'baggy-states': {url: docUrl('workCollection', 'work-states'), field: 'grid'},
+  'baggy-states-mobile': {
+    url: docUrl('workCollection', 'work-states'),
+    field: 'grid',
+    async act(page, field) {
+      await field.getByRole('tab', {name: 'Mobile'}).click()
+      await page.waitForTimeout(500)
+    },
+  },
+  'baggy-states-tooltip': {
+    url: docUrl('workCollection', 'work-states'),
+    field: 'grid',
+    viewport: true,
+    async act(page, field) {
+      await field.locator('[data-grid-card="warning"] [aria-label="1 warning"]').hover()
+      await page.waitForTimeout(600)
+    },
+  },
+  'size-picker-blocked': {
+    url: docUrl('workCollection', 'work-all'),
+    field: 'grid',
+    viewport: true,
+    async act(page, field) {
+      const target = field.locator('[data-grid-card]').nth(3)
+      await target.hover()
+      await target.getByRole('button', {name: '2 × 1'}).click()
+      await page.waitForTimeout(300)
+      await page.getByRole('button', {name: /3 columns wide, 1 rows tall/}).hover()
+      await page.waitForTimeout(300)
+    },
+  },
   'baggy-dragging': {
     url: docUrl('workCollection', 'work-all'),
     field: 'grid',

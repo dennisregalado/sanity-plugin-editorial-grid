@@ -186,6 +186,16 @@ export function EditorialGridInput(props: ArrayOfObjectsInputProps): React.JSX.E
       ),
     [members],
   )
+  // Items the form couldn't build a member for: their type isn't one of the array's
+  const errorByKey = useMemo(
+    () =>
+      new Map(
+        members
+          .filter((member) => member.kind === 'error')
+          .map((member) => [member.key, member.error]),
+      ),
+    [members],
+  )
 
   // Which breakpoint to show: the editor's choice, or the widest that fits the pane
   const [measureRef, width] = useElementWidth()
@@ -472,6 +482,7 @@ export function EditorialGridInput(props: ArrayOfObjectsInputProps): React.JSX.E
                         id={entry.id}
                         index={index}
                         member={member}
+                        itemError={member ? undefined : errorByKey.get(entry.id)}
                         config={config}
                         span={size.span}
                         shown={shown}

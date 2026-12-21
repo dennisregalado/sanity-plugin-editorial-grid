@@ -30,6 +30,10 @@ cards between the products, and other card layouts kept in a single document.
 - Items are edited in the Studio's own dialogs, with the schema's previews, initial values and
   validation. Several item types get a type menu on "Add item", and the card menu has Edit,
   Duplicate, Add item before / after and Remove.
+- **Problems read at a glance.** A card with an error or warning (its own validation, an unknown
+  size, an item type the list doesn't allow) draws its content inside a red or amber frame, and its
+  marker lists every message, like the Studio's own fields. Other editors' avatars show on the
+  cards they're editing.
 - The toolbar shows on hover and keyboard focus, and always on touch screens.
 - Edits are targeted patches (`insert` / `unset` / `set` by `_key`), like the Studio's own array
   input, so concurrent edits by other people are kept.

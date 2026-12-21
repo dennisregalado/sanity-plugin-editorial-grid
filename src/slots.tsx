@@ -3,7 +3,7 @@ import {LockIcon} from '@sanity/icons/Lock'
 import {PackageIcon} from '@sanity/icons/Package'
 import {Box, Card, Flex, Stack, Text} from '@sanity/ui'
 import {Tooltip} from '@sanity/ui/tooltip'
-import {memo, useEffect, useMemo, useRef, useState} from 'react'
+import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {
   type RenderPreviewCallback,
   type SanityClient,
@@ -18,6 +18,7 @@ import {useTranslation} from 'sanity/i18n'
 import {CardFrameContext, CardPreview} from './card-preview'
 import type {GridConfig} from './config'
 import {editorialGridLocaleNamespace} from './i18n'
+import {useWithoutDragAttributes} from './use-drag-attributes'
 
 /** A document shown in a slot */
 export interface SlotDocument {
@@ -160,7 +161,15 @@ function SlotTileComponent({
 }: SlotTileProps) {
   const {t} = useTranslation(editorialGridLocaleNamespace)
   const schema = useSchema()
+  const stripDragAttributes = useWithoutDragAttributes()
   const {ref} = useSortable({id, index, disabled: {draggable: true, droppable: false}})
+  const cardRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      ref(element)
+      stripDragAttributes(element)
+    },
+    [ref, stripDragAttributes],
+  )
   const [hovering, setHovering] = useState(false)
   const active = hovering || !canHover
   const schemaType = document?._type ? schema.get(document._type) : undefined
@@ -177,7 +186,7 @@ function SlotTileComponent({
 
   return (
     <div
-      ref={ref}
+      ref={cardRef}
       data-grid-slot=""
       style={{
         gridColumn: 'span 1',
