@@ -89,6 +89,16 @@ export interface EditorialGridOptions {
   slots?: EditorialGridSlots | boolean
   /** With `slots`: the field on each item that stores its position. Default `position`. */
   positionField?: string
+  /**
+   * Show each card's title all the time, not only on hover. Long titles are cut short with an
+   * ellipsis to fit the card. Default `false`.
+   */
+  showTitles?: boolean
+  /**
+   * Show the item type's icon (the one in the add menu) next to each card's title, to tell types
+   * apart at a glance. Default `false`.
+   */
+  showIcons?: boolean
 }
 
 declare module 'sanity' {

@@ -122,6 +122,8 @@ const workCollection = defineType({
             },
           ],
           sizes: ['1x1', '2x1', '2x2', '4x1', '4x2'],
+          showTitles: true,
+          showIcons: true,
         },
       },
     }),
@@ -254,6 +256,8 @@ const storefrontCollection = defineType({
             {title: 'Desktop', minWidth: 1024, columns: 4, aspectRatio: 348 / 470, gap: 10},
           ],
           sizes: ['1x1', '2x1', '2x2'],
+          showTitles: true,
+          showIcons: true,
           slots: {
             title: 'Product',
             // Like a Shopify collection: the order lives in the shop, so it's fetched from its

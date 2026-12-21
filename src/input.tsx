@@ -460,6 +460,8 @@ export function EditorialGridInput(props: ArrayOfObjectsInputProps): React.JSX.E
                           height={cardHeight}
                           renderPreview={renderPreview}
                           canHover={canHover}
+                          showTitle={config.showTitles}
+                          showIcon={config.showIcons}
                         />
                       )
                     }

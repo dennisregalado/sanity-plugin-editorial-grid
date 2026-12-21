@@ -133,6 +133,8 @@ Set these in the array field's `options.editorialGrid`:
 | `dense`         | `boolean`                       | `false`                    | Like `grid-auto-flow: row dense`: later, smaller cards fill holes. Use it if the site does.         |
 | `slots`         | `boolean \| EditorialGridSlots` | —                          | Show placeholder slots for items from elsewhere and place the cards between them ([Slots](#slots)). |
 | `positionField` | `string`                        | `'position'`               | With `slots`: the field holding each card's position.                                               |
+| `showTitles`    | `boolean`                       | `false`                    | Show each card's title all the time, not only on hover. Long titles end in an ellipsis to fit.      |
+| `showIcons`     | `boolean`                       | `false`                    | Show the item type's icon (the one in the add menu) beside each title, to tell types apart.         |
 
 A breakpoint (`GridBreakpoint`):
 

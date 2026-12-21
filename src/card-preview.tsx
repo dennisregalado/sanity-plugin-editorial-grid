@@ -10,8 +10,12 @@ export interface CardFrame {
   width: number
   height: number
   showTitle: boolean
-  /** The item type's icon, for cards without media */
+  /** The item type's icon, for cards without media (and beside the title with `showIcon`) */
   icon?: ComponentType | React.ReactNode
+  /** Show the item type's icon beside the title of cards with media */
+  showIcon?: boolean
+  /** Room (px) to leave at the end of the title, for the validation marker */
+  titleEndInset?: number
 }
 
 export const CardFrameContext = createContext<CardFrame>({width: 0, height: 0, showTitle: false})
@@ -54,16 +58,11 @@ export function CardPreview(props: PreviewProps): React.JSX.Element {
   const subtitleText = asNode(subtitle)
 
   if (!hasMedia) {
-    const icon = isComponent(media) ? media : (media ?? frame.icon)
-    const Icon = isComponent(icon) ? icon : undefined
+    const icon = renderIcon(isComponent(media) ? media : (media ?? frame.icon))
     return (
       <Flex align="center" justify="center" padding={3} style={{height: '100%'}}>
         <Stack gap={3} style={{minWidth: 0, textAlign: 'center'}}>
-          {Icon ? (
-            <Text size={3} muted>
-              <Icon />
-            </Text>
-          ) : isValidElement(icon) ? (
+          {icon ? (
             <Text size={3} muted>
               {icon}
             </Text>
@@ -80,6 +79,9 @@ export function CardPreview(props: PreviewProps): React.JSX.Element {
       </Flex>
     )
   }
+
+  const titleIcon = frame.showIcon ? renderIcon(frame.icon) : undefined
+  const endInset = MEDIA_INSET + (frame.titleEndInset ?? 0)
 
   return (
     <Box style={{position: 'relative', height: '100%', overflow: 'hidden'}}>
@@ -100,20 +102,39 @@ export function CardPreview(props: PreviewProps): React.JSX.Element {
           position: 'absolute',
           left: MEDIA_INSET,
           bottom: MEDIA_INSET,
-          maxWidth: `calc(100% - ${MEDIA_INSET * 2}px)`,
+          // Long titles end in an ellipsis where the card (or its validation marker) does
+          maxWidth: `calc(100% - ${MEDIA_INSET + endInset}px)`,
           opacity: frame.showTitle ? 1 : 0,
           transition: 'opacity 100ms',
           pointerEvents: 'none',
         }}
       >
         <Card radius={2} shadow={1} paddingX={2} paddingY={2}>
-          <Text size={1} weight="medium" textOverflow="ellipsis">
-            {titleText}
-          </Text>
+          <Flex align="center" gap={2}>
+            {titleIcon ? (
+              <Text size={1} muted style={{flex: 'none'}}>
+                {titleIcon}
+              </Text>
+            ) : null}
+            <Box flex={1} style={{minWidth: 0}}>
+              <Text size={1} weight="medium" textOverflow="ellipsis">
+                {titleText}
+              </Text>
+            </Box>
+          </Flex>
         </Card>
       </Box>
     </Box>
   )
+}
+
+/** An icon given as a component or an element, ready to render */
+function renderIcon(icon: unknown): React.ReactNode {
+  if (isComponent(icon)) {
+    const Icon = icon
+    return <Icon />
+  }
+  return isValidElement(icon) ? icon : undefined
 }
 
 /** A component (a function, or a memo or forwardRef object), not an element */

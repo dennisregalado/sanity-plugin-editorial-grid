@@ -22,6 +22,7 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {existsSync, mkdirSync, readFileSync} from 'node:fs'
 import {createSecureServer} from 'node:http2'
+import {fileURLToPath} from 'node:url'
 
 import {Mutation} from '@sanity/mutator'
 import {evaluate, parse} from 'groq-js'
@@ -67,9 +68,9 @@ function getCertificate() {
         '-addext',
         'subjectAltName=DNS:localhost,DNS:*.localhost',
         '-keyout',
-        key.pathname,
+        fileURLToPath(key),
         '-out',
-        cert.pathname,
+        fileURLToPath(cert),
       ],
       {stdio: 'ignore'},
     )

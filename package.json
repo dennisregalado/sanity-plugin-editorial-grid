@@ -1,6 +1,6 @@
 {
   "name": "sanity-plugin-editorial-grid",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A visual grid input for Sanity arrays: cards that span columns and rows, laid out in the Studio exactly as on the site, with your breakpoints",
   "keywords": [
     "grid",
