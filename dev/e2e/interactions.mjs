@@ -552,8 +552,28 @@ const tests = {
   },
 }
 
+/**
+ * Opens the Studio until it stops reloading. On a cold start Vite finds more dependencies to
+ * bundle while the page loads, then reloads it, which would pull the page from under the first test.
+ */
+async function warmUp(browser) {
+  const context = await browser.newContext({ignoreHTTPSErrors: true})
+  const page = await context.newPage()
+  let loadedAt = Date.now()
+  page.on('load', () => (loadedAt = Date.now()))
+  await page.goto(WORK.url)
+  const deadline = Date.now() + 120000
+  const card = page.locator('[data-grid-card]').first()
+  do {
+    await card.waitFor({timeout: 120000})
+    await page.waitForTimeout(1000)
+  } while (Date.now() - loadedAt < 8000 && Date.now() < deadline)
+  await context.close()
+}
+
 async function run() {
   const browser = await chromium.launch()
+  await warmUp(browser)
   const names = only.length ? only : Object.keys(tests)
   let failed = 0
 
