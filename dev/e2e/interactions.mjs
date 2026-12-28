@@ -86,6 +86,8 @@ async function assertNoDragAttributes(locator) {
   )
   assert.deepEqual(found, [], 'cards and slots carry no drag attributes')
 }
+const EMPTY = {url: docUrl('workCollection', 'work-empty'), id: 'work-empty', field: 'grid'}
+
 const STOREFRONT = {
   url: docUrl('storefrontCollection', 'storefront-skin'),
   id: 'storefront-skin',
@@ -127,6 +129,33 @@ async function setPaths() {
 }
 
 const tests = {
+  'empty': {
+    ...EMPTY,
+    ready: '[role="tabpanel"]',
+    async run({field}) {
+      assert.deepEqual(await field.getByRole('tab').allInnerTexts(), ['Mobile', 'Desktop'])
+      assert.equal(await field.getByText(/\d+ columns/).count(), 0, 'no column count')
+      // The grid's empty box and the Studio's own, which the grid renders out of sight
+      const boxes = await field.getByText('No items', {exact: true}).evaluateAll((labels) =>
+        labels.map((label) => {
+          let box = label
+          while (getComputedStyle(box).borderTopWidth === '0px') box = box.parentElement
+          const {borderTop, borderRadius, backgroundColor} = getComputedStyle(box)
+          const {color, fontSize, textAlign} = getComputedStyle(label)
+          const {height} = box.getBoundingClientRect()
+          return {
+            height,
+            styles: {borderTop, borderRadius, backgroundColor, color, fontSize, textAlign},
+          }
+        }),
+      )
+      assert.equal(boxes.length, 2, 'the grid and the Studio both show an empty box')
+      const [grid, native] = boxes
+      assert.deepEqual(grid.styles, native.styles, 'the empty grid looks like an empty array')
+      // The Studio's private text component rounds its height a fraction differently
+      assert.ok(Math.abs(grid.height - native.height) < 1, `${grid.height} ≠ ${native.height}`)
+    },
+  },
   'resize': {
     ...WORK,
     async run({page, field}) {
@@ -542,7 +571,10 @@ async function run() {
     try {
       await page.goto(test.url)
       const field = page.locator(`[data-testid="field-${test.field}"]`)
-      await field.locator('[data-grid-card]').first().waitFor({timeout: 120000})
+      await field
+        .locator(test.ready ?? '[data-grid-card]')
+        .first()
+        .waitFor({timeout: 120000})
       await page.waitForTimeout(1500)
       await test.run({page, field})
       assert.deepEqual(errors, [], 'page errors')

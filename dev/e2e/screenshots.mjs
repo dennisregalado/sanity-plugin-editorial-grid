@@ -63,6 +63,11 @@ const scenarios = {
       await page.waitForTimeout(400)
     },
   },
+  'baggy-empty': {
+    url: docUrl('workCollection', 'work-empty'),
+    field: 'grid',
+    ready: '[role="tabpanel"]',
+  },
   'baggy-legacy': {url: docUrl('workCollection', 'work-legacy'), field: 'grid'},
   'baggy-states': {url: docUrl('workCollection', 'work-states'), field: 'grid'},
   'baggy-states-mobile': {
@@ -187,7 +192,10 @@ async function run() {
       await page.goto(scenario.url)
       const field = page.locator(`[data-testid="field-${scenario.field}"]`)
       await field.waitFor({timeout: 120000})
-      await field.locator('[data-grid-card]').first().waitFor({timeout: 60000})
+      await field
+        .locator(scenario.ready ?? '[data-grid-card]')
+        .first()
+        .waitFor({timeout: 60000})
       // Previews resolve asynchronously. (Not 'networkidle': listener streams never go idle.)
       await page.waitForTimeout(2500)
       await page.addStyleTag({content: '*{caret-color:transparent!important}'})
