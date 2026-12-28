@@ -173,6 +173,7 @@ export function EditorialGridInput(props: ArrayOfObjectsInputProps): React.JSX.E
     renderPreview,
     resolveInitialValue,
     schemaType,
+    validation,
     value,
   } = props
   const {t} = useTranslation(editorialGridLocaleNamespace)
@@ -444,6 +445,8 @@ export function EditorialGridInput(props: ArrayOfObjectsInputProps): React.JSX.E
 
   const empty = sequence.length === 0
   const ready = width > 0
+  const hasTabs = config.breakpoints.length > 1
+  const hasHoles = layout.holes.length > 0
 
   return (
     <GridConfigContext.Provider value={config}>
@@ -453,56 +456,59 @@ export function EditorialGridInput(props: ArrayOfObjectsInputProps): React.JSX.E
             <ReferencePaneReporter onChange={setReferencePane} />
           </Suspense>
           <Stack gap={3}>
-            <Flex align="center" justify="space-between" gap={2} wrap="wrap">
-              <BreakpointSwitch
-                id={id}
-                breakpoints={config.breakpoints}
-                selected={breakpointIndex}
-                onSelect={(index) => choose(config.breakpoints[index].minWidth)}
-              />
-              {layout.holes.length > 0 && !dragging && (
-                <Tooltip
-                  portal
-                  placement="top"
-                  content={
-                    <Box padding={1} style={{maxWidth: 260}}>
-                      <Text size={1} muted>
-                        {t('hole.description')}
-                      </Text>
-                    </Box>
-                  }
-                >
-                  <Badge tone="caution" fontSize={1} padding={2}>
-                    <Flex align="center" gap={2}>
-                      <WarningOutlineIcon />
-                      {t('hole', {count: layout.holes.length})}
-                    </Flex>
-                  </Badge>
-                </Tooltip>
-              )}
-            </Flex>
+            {(hasTabs || hasHoles) && (
+              <Flex align="center" justify="space-between" gap={2} wrap="wrap">
+                {hasTabs && (
+                  <BreakpointSwitch
+                    id={id}
+                    breakpoints={config.breakpoints}
+                    selected={breakpointIndex}
+                    onSelect={(index) => choose(config.breakpoints[index].minWidth)}
+                  />
+                )}
+                {hasHoles && (
+                  <Tooltip
+                    portal
+                    placement="top"
+                    content={
+                      <Box padding={1} style={{maxWidth: 260}}>
+                        <Text size={1} muted>
+                          {t('hole.description')}
+                        </Text>
+                      </Box>
+                    }
+                  >
+                    <Badge
+                      tone="caution"
+                      fontSize={1}
+                      padding={2}
+                      // Keeps its space while dragging, so the grid doesn't move under the pointer
+                      style={dragging ? {visibility: 'hidden'} : undefined}
+                    >
+                      <Flex align="center" gap={2}>
+                        <WarningOutlineIcon />
+                        {t('hole', {count: layout.holes.length})}
+                      </Flex>
+                    </Badge>
+                  </Tooltip>
+                )}
+              </Flex>
+            )}
 
             {/* Items, the "Show all" toggle and "Add item", spaced like the Studio's own arrays */}
             <Stack gap={2}>
               <div
                 ref={measureRef}
                 id={`${id}-panel`}
-                role={config.breakpoints.length > 1 ? 'tabpanel' : undefined}
-                aria-labelledby={
-                  config.breakpoints.length > 1 ? `${id}-tab-${breakpointIndex}` : undefined
-                }
+                role={hasTabs ? 'tabpanel' : undefined}
+                aria-labelledby={hasTabs ? `${id}-tab-${breakpointIndex}` : undefined}
               >
                 {empty ? (
-                  <Card
-                    padding={5}
-                    radius={2}
-                    tone="transparent"
-                    style={{border: '1px dashed var(--card-border-color)'}}
-                  >
-                    <Text align="center" size={1} muted>
-                      {t('no-items')}
-                    </Text>
-                  </Card>
+                  <NoItems
+                    // oxlint-disable-next-line typescript/no-deprecated -- the Studio's arrays still show it
+                    placeholder={schemaType.placeholder}
+                    invalid={validation.some((marker) => marker.level === 'error')}
+                  />
                 ) : ready ? (
                   <DragDropProvider
                     onDragStart={() => setDragging(true)}
@@ -662,6 +668,18 @@ export function EditorialGridInput(props: ArrayOfObjectsInputProps): React.JSX.E
         </PickerRenderersContext.Provider>
       </ReferencePaneContext.Provider>
     </GridConfigContext.Provider>
+  )
+}
+
+/** The Studio's own empty array: the field's placeholder or "No items", red when it has an error */
+function NoItems({placeholder, invalid}: {placeholder?: string; invalid: boolean}) {
+  const {t} = useTranslation()
+  return (
+    <Card padding={3} border radius={2} tone={invalid ? 'critical' : undefined}>
+      <Text align="center" size={1} muted>
+        {placeholder || t('inputs.array.no-items-label')}
+      </Text>
+    </Card>
   )
 }
 

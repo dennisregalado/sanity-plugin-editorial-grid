@@ -129,6 +129,13 @@ export const fixtures = [
     ],
   },
   {
+    // No cards yet: reads like the Studio's own empty arrays
+    _id: 'work-empty',
+    _type: 'workCollection',
+    title: 'Empty',
+    grid: [],
+  },
+  {
     _id: 'shop-body',
     _type: 'shopCollection',
     title: 'Body',

@@ -27,10 +27,6 @@ export const editorialGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
     'breakpoints': 'Breakpoint',
     /** A breakpoint's tab: its title, or this when it has none */
     'breakpoint.untitled': 'From {{minWidth}}px',
-    /** A breakpoint's details, in its tab's tooltip */
-    'breakpoint.columns_one': '{{count}} column',
-    'breakpoint.columns_other': '{{count}} columns',
-    'breakpoint.from': 'from {{minWidth}}px',
     /** Tooltip and label for the drag handle */
     'drag-to-reorder': 'Drag to re-order',
     /** Card menu actions */
@@ -57,8 +53,6 @@ export const editorialGridUsEnglishLocaleBundle = defineLocaleResourceBundle({
     'hole_other': '{{count}} empty cells',
     'hole.description':
       'No card fits here: the next card is too wide for the space left in the row.',
-    /** Shown when the grid has no cards */
-    'no-items': 'No items',
     /** Placeholder slots (e.g. products) */
     'slot.default-title': 'Item',
     'slot.title': '{{title}} {{number}}',
