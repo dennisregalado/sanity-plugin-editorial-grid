@@ -1,3 +1,4 @@
+import '@sanity/ui/styles.css'
 import {ThLargeIcon} from '@sanity/icons/ThLarge'
 import {defineField, definePlugin, defineType, type FieldDefinition} from 'sanity'
 
