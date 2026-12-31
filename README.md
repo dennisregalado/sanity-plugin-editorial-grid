@@ -63,11 +63,14 @@ npm install sanity-plugin-editorial-grid
 
 ### Compatibility
 
-| sanity-plugin-editorial-grid | Sanity Studio | React    | Node.js | @sanity/ui | @sanity/icons |
-| ---------------------------- | ------------- | -------- | ------- | ---------- | ------------- |
-| 0.x                          | 7.x           | ≥ 19.3.1 | ≥ 22.21 | 4.x        | 5.x           |
+| sanity-plugin-editorial-grid | Sanity Studio     | React    | Node.js | @sanity/ui | @sanity/icons |
+| ---------------------------- | ----------------- | -------- | ------- | ---------- | ------------- |
+| 0.4 and later                | ≥ 6.27 (6.x), 7.x | ≥ 19.2.2 | ≥ 22.12 | 4.x        | 5.x           |
+| 0.1 to 0.3                   | 7.x               | ≥ 19.3.1 | ≥ 22.21 | 4.x        | 5.x           |
 
-`sanity` already installs `@sanity/ui` and `@sanity/icons`; the plugin uses the Studio's own copies.
+`sanity` already installs `@sanity/ui` and `@sanity/icons`, and the plugin's ranges match the Studio's, so it shares the Studio's own copies.
+
+On Studio 6.27, clicking a reference card opens the item's dialog rather than the document beside the form: the Studio API for opening it beside the form is available from 6.28.
 
 ## Usage
 
@@ -348,12 +351,15 @@ const entries = interleave(products, collection.items) // [product, product, ad,
 ```svelte
 <script lang="ts">
   import {gridCss, gridItemStyle, styleString} from 'sanity-plugin-editorial-grid/layout'
+
   import {WORK_GRID} from './grid'
 
   let {cards} = $props()
 </script>
 
-<svelte:head>{@html `<style>${gridCss(WORK_GRID)}</style>`}</svelte:head>
+<svelte:head>
+  {@html `<style>${gridCss(WORK_GRID)}</style>`}
+</svelte:head>
 
 <ul data-editorial-grid>
   {#each cards as card (card._key)}

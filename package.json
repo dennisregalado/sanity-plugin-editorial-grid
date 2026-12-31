@@ -7,7 +7,8 @@
     "layout",
     "page-builder",
     "sanity",
-    "sanity-plugin"
+    "sanity-plugin",
+    "sanity-studio-plugin"
   ],
   "homepage": "https://github.com/dennisregalado/sanity-plugin-editorial-grid#readme",
   "bugs": {
@@ -24,7 +25,9 @@
     "CHANGELOG.md"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/index.js"
+  ],
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
@@ -63,20 +66,20 @@
     "@dnd-kit/abstract": "^0.5.3",
     "@dnd-kit/dom": "^0.5.3",
     "@dnd-kit/react": "^0.5.3",
+    "@sanity/icons": "^5.4.0",
+    "@sanity/ui": "^4.4.12",
     "@sanity/util": "^7.0.0"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",
     "@sanity/browserslist-config": "^1.0.5",
-    "@sanity/icons": "^5.4.0",
-    "@sanity/pkg-utils": "^13.0.18",
-    "@sanity/plugin-kit": "^10.1.1",
-    "@sanity/ui": "^4.4.12",
+    "@sanity/pkg-utils": "^14.3.8",
+    "@sanity/plugin-kit": "^12.3.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.2.17",
-    "oxfmt": "^0.73.0",
-    "oxlint": "^1.94.0",
-    "oxlint-tsgolint": "^7.0.2007",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "playwright": "1.63.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -86,19 +89,17 @@
     "vitest": "^5.1.0"
   },
   "peerDependencies": {
-    "@sanity/icons": "^5",
-    "@sanity/ui": "^4",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "sanity": "^7.0.0"
+    "react": "^19.2.2",
+    "react-dom": "^19.2.2",
+    "sanity": "^6.27.0 || ^7.0.0"
   },
   "browserslist": "extends @sanity/browserslist-config",
   "engines": {
-    "node": ">=22.21"
+    "node": ">=22.12"
   },
   "sanityPlugin": {
     "verifyPackage": {
-      "nodeEngine": false
+      "sanityPackages": false
     }
   }
 }
